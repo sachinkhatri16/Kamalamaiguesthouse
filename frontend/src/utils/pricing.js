@@ -6,18 +6,31 @@ export function formatNpr(value) {
   }).format(value)
 }
 
-export function nightsBetween(range) {
-  if (!range?.from || !range?.to) return 1
+export function nightsBetween(checkIn, checkOut) {
+  if (!checkIn || !checkOut) return 1
 
-  const from = new Date(range.from)
-  const to = new Date(range.to)
-  from.setHours(12, 0, 0, 0)
-  to.setHours(12, 0, 0, 0)
+  const start = stripTime(checkIn)
+  const end = stripTime(checkOut)
+  const nights = Math.round((end.getTime() - start.getTime()) / 86400000)
 
-  return Math.max(1, Math.round((to.getTime() - from.getTime()) / 86400000))
+  return Math.max(1, nights)
 }
 
-export function roomTotal(room, nights) {
-  const breakfastCharge = room.breakfast === 'Included' ? 0 : 300 * nights
-  return room.price * nights + breakfastCharge
+export function bookingTotal({ room, guests, nights, dinner, airport }) {
+  const roomTotal = room.price * nights
+  const dinnerTotal = dinner.included ? dinner.price * guests * nights : 0
+  const airportTotal = (airport.pickup ? airport.pickupPrice : 0) + (airport.drop ? airport.dropPrice : 0)
+
+  return {
+    roomTotal,
+    dinnerTotal,
+    airportTotal,
+    grandTotal: roomTotal + dinnerTotal + airportTotal,
+  }
+}
+
+function stripTime(date) {
+  const clean = new Date(date)
+  clean.setHours(12, 0, 0, 0)
+  return clean
 }
