@@ -17,7 +17,7 @@ function Header() {
       </nav>
 
       <div className="header-actions">
-        <a className="phone-link" href={`tel:${siteInfo.phone}`}>
+        <a className="phone-link" href={`tel:${siteInfo.phone.replace(/\s/g, '')}`}>
           <Phone size={16} />
           {siteInfo.phone}
         </a>

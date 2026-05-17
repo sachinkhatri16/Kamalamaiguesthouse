@@ -2,8 +2,9 @@ export const siteInfo = {
   name: 'Kamalamai Guest House Pvt Ltd',
   shortName: 'Kamalamai Guest House',
   location: 'Near New Bus Park, Kathmandu',
-  phone: '+977 9840000000',
-  whatsappNumber: '+9779840000000',
+  phone: '+977 9851211297',
+  phoneNumbers: ['+977 9851211297', '+977 984698009'],
+  whatsappNumber: '+9779764801846',
   email: 'kamalamaiguesthouse@gmail.com',
   address: 'Near New Bus Park, Kathmandu, Nepal',
   mapUrl: 'https://maps.app.goo.gl/GZpeVLBNwEy6bTDR9',
@@ -18,6 +19,99 @@ export const nearbyPlaces = [
   'Pashupatinath',
   'Boudhanath',
   'Tribhuvan International Airport',
+]
+
+export const touristPlaces = [
+  {
+    place: 'Pashupatinath Temple',
+    description: 'Famous Hindu temple dedicated to Lord Shiva',
+    mapUrl: 'https://maps.google.com/?q=Pashupatinath+Temple+Kathmandu',
+  },
+  {
+    place: 'Boudhanath Stupa',
+    description: "One of the world's largest Buddhist stupas",
+    mapUrl: 'https://maps.google.com/?q=Boudhanath+Stupa+Kathmandu',
+  },
+  {
+    place: 'Swayambhunath',
+    description: 'Monkey Temple with panoramic city view',
+    mapUrl: 'https://maps.google.com/?q=Swayambhunath+Kathmandu',
+  },
+  {
+    place: 'Kathmandu Durbar Square',
+    description: 'Historic royal palace square',
+    mapUrl: 'https://maps.google.com/?q=Kathmandu+Durbar+Square',
+  },
+  {
+    place: 'Patan Durbar Square',
+    description: 'Ancient Newari architecture and temples',
+    mapUrl: 'https://maps.google.com/?q=Patan+Durbar+Square',
+  },
+  {
+    place: 'Bhaktapur Durbar Square',
+    description: 'Beautiful medieval city square',
+    mapUrl: 'https://maps.google.com/?q=Bhaktapur+Durbar+Square',
+  },
+  {
+    place: 'Garden of Dreams',
+    description: 'Peaceful historical garden',
+    mapUrl: 'https://maps.google.com/?q=Garden+of+Dreams+Kathmandu',
+  },
+  {
+    place: 'Thamel',
+    description: 'Tourist area for shopping, food, nightlife',
+    mapUrl: 'https://maps.google.com/?q=Thamel+Kathmandu',
+  },
+  {
+    place: 'Narayanhiti Palace Museum',
+    description: 'Former royal palace museum',
+    mapUrl: 'https://maps.google.com/?q=Narayanhiti+Palace+Museum',
+  },
+  {
+    place: 'Dharahara',
+    description: 'Famous historical tower',
+    mapUrl: 'https://maps.google.com/?q=Dharahara+Kathmandu',
+  },
+  {
+    place: 'Changu Narayan Temple',
+    description: 'Oldest temple in Nepal',
+    mapUrl: 'https://maps.google.com/?q=Changu+Narayan+Temple',
+  },
+  {
+    place: 'Kopan Monastery',
+    description: 'Peaceful Buddhist monastery',
+    mapUrl: 'https://maps.google.com/?q=Kopan+Monastery+Kathmandu',
+  },
+  {
+    place: 'Budhanilkantha Temple',
+    description: 'Reclining Vishnu statue',
+    mapUrl: 'https://maps.google.com/?q=Budhanilkantha+Temple',
+  },
+  {
+    place: 'Rani Pokhari',
+    description: 'Historic pond in city center',
+    mapUrl: 'https://maps.google.com/?q=Rani+Pokhari+Kathmandu',
+  },
+  {
+    place: 'Dakshinkali Temple',
+    description: 'Popular goddess temple south of Kathmandu',
+    mapUrl: 'https://maps.google.com/?q=Dakshinkali+Temple',
+  },
+  {
+    place: 'Chobhar Gorge',
+    description: 'Scenic gorge and hill area',
+    mapUrl: 'https://maps.google.com/?q=Chobhar+Kathmandu',
+  },
+  {
+    place: 'Nagarkot',
+    description: 'Sunrise and Himalayan mountain views',
+    mapUrl: 'https://maps.google.com/?q=Nagarkot+Nepal',
+  },
+  {
+    place: 'Namo Buddha',
+    description: 'Sacred Buddhist pilgrimage site',
+    mapUrl: 'https://maps.google.com/?q=Namo+Buddha+Nepal',
+  },
 ]
 
 export const guestServices = [

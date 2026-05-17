@@ -1,6 +1,6 @@
 import budgetRoom from '../assets/20260510_175554.jpg'
 import budgetRoomAlt from '../assets/20260510_175544.jpg'
-import standardRoom from '../assets/20260510_180149.jpg'
+import standardRoom from '../assets/20260510_180143.jpg'
 import standardRoomAlt from '../assets/20260510_182730.jpg'
 import doubleRoom from '../assets/20260510_175839.jpg'
 import doubleRoomAlt from '../assets/20260510_175932.jpg'
@@ -15,7 +15,9 @@ export const roomTypes = [
     name: 'Budget Single',
     count: 4,
     price: 799,
-    capacity: 1,
+    minGuests: 1,
+    capacity: 2,
+    capacityText: 'For 1 or 2 people',
     bedText: '1 single bed',
     image: budgetRoom,
     gallery: [budgetRoom, budgetRoomAlt],
@@ -26,7 +28,9 @@ export const roomTypes = [
     name: 'Standard Single',
     count: 4,
     price: 1499,
-    capacity: 1,
+    minGuests: 1,
+    capacity: 2,
+    capacityText: 'For 1 or 2 people',
     bedText: '1 wider single bed',
     image: standardRoom,
     gallery: [standardRoom, standardRoomAlt],
@@ -37,7 +41,9 @@ export const roomTypes = [
     name: 'Double Bed',
     count: 7,
     price: 1399,
-    capacity: 2,
+    minGuests: 2,
+    capacity: 4,
+    capacityText: 'For 2, 3 or 4 people',
     bedText: '1 double bed',
     image: doubleRoom,
     gallery: [doubleRoom, doubleRoomAlt],
@@ -48,7 +54,9 @@ export const roomTypes = [
     name: '3 Bed Room',
     count: 1,
     price: 1599,
-    capacity: 3,
+    minGuests: 3,
+    capacity: 4,
+    capacityText: 'For 3 or 4 people',
     bedText: '3 beds',
     image: tripleRoom,
     gallery: [tripleRoom, tripleRoomAlt],
@@ -59,7 +67,9 @@ export const roomTypes = [
     name: '8 Bed Room',
     count: 1,
     price: 2000,
+    minGuests: 5,
     capacity: 8,
+    capacityText: 'For 5 to 8 people',
     bedText: 'Up to 8 beds',
     image: groupRoom,
     gallery: [groupRoom, groupRoomAlt],

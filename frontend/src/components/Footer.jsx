@@ -36,9 +36,11 @@ function Footer() {
         <div>
           <h3 className="font-bold text-white">Contact</h3>
           <div className="mt-4 grid gap-3 text-sm font-semibold text-white/70">
-            <a className="transition hover:text-white" href={`tel:${siteInfo.phone}`}>
-              {siteInfo.phone}
-            </a>
+            {(siteInfo.phoneNumbers || [siteInfo.phone]).map((phone) => (
+              <a key={phone} className="transition hover:text-white" href={`tel:${phone.replace(/\s/g, '')}`}>
+                {phone}
+              </a>
+            ))}
             <a className="transition hover:text-white" href={`mailto:${siteInfo.email}`}>
               {siteInfo.email}
             </a>
@@ -51,7 +53,9 @@ function Footer() {
 
       <div className="mx-auto mt-8 flex max-w-7xl flex-col gap-2 border-t border-white/15 pt-5 text-sm text-white/55 sm:flex-row sm:items-center sm:justify-between">
         <span>(c) 2026 Kamalamai Guest House Pvt Ltd</span>
-        <span>No login needed for public booking requests.</span>
+        <a className="transition hover:text-white" href="mailto:khatrisachin231@gmail.com">
+          Website made by KIcode - khatrisachin231@gmail.com
+        </a>
       </div>
     </footer>
   )

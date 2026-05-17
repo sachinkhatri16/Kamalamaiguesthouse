@@ -45,10 +45,12 @@ function LocationContact() {
             </button>
 
             <div className="contact-lines">
-              <a href={`tel:${siteInfo.phone}`}>
-                <Phone size={16} />
-                {siteInfo.phone}
-              </a>
+              {(siteInfo.phoneNumbers || [siteInfo.phone]).map((phone) => (
+                <a key={phone} href={`tel:${phone.replace(/\s/g, '')}`}>
+                  <Phone size={16} />
+                  {phone}
+                </a>
+              ))}
               <a href={`mailto:${siteInfo.email}`}>
                 <Mail size={16} />
                 {siteInfo.email}

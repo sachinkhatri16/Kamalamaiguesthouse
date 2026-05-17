@@ -1,5 +1,4 @@
 import { MapPin } from 'lucide-react'
-import AvailabilitySearch from './AvailabilitySearch'
 import logo from '../assets/kamalamai-logo.png'
 import { siteInfo } from '../data/site'
 
@@ -39,10 +38,6 @@ function Hero() {
             <span>AC and Non-AC options available</span>
           </div>
         </div>
-      </div>
-
-      <div className="container">
-        <AvailabilitySearch />
       </div>
     </section>
   )

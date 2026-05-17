@@ -22,7 +22,8 @@ import counterImage from '../assets/20260510_180341.jpg'
 import inquiryImage from '../assets/20260510_191136.jpg'
 import Footer from '../components/Footer'
 import { roomTypes, sharedRoomFacilities, totalRoomCount } from '../data/rooms'
-import { guestServices, nearbyPlaces, siteInfo } from '../data/site'
+import { guestServices, nearbyPlaces, siteInfo, touristPlaces } from '../data/site'
+import { cancelGuestBooking, createBooking, createInquiry, getRooms, trackView } from '../utils/api'
 import { bookingTotal, formatNpr, nightsBetween } from '../utils/pricing'
 
 const pages = [
@@ -38,7 +39,6 @@ const pageIds = new Set(pages.map((page) => page.id))
 const dinnerChoices = {
   chicken: { label: 'Chicken khana', price: 350 },
   veg: { label: 'Veg khana', price: 250 },
-  buffet: { label: 'Buffet / menu order', price: 0 },
 }
 
 const airportPrices = {
@@ -84,6 +84,8 @@ function HomePage() {
   const [page, setPage] = useState(getPageFromHash)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [selectedRoomId, setSelectedRoomId] = useState('budget-single')
+  const [roomAvailability, setRoomAvailability] = useState({})
+  const [availabilityError, setAvailabilityError] = useState('')
   const [guests, setGuests] = useState(1)
   const [dateMode, setDateMode] = useState('AD')
   const [activeDate, setActiveDate] = useState('checkIn')
@@ -102,10 +104,28 @@ function HomePage() {
   const [inquiryErrors, setInquiryErrors] = useState({})
   const [preparedBooking, setPreparedBooking] = useState(null)
   const [preparedInquiry, setPreparedInquiry] = useState(null)
+  const [bookingSaving, setBookingSaving] = useState(false)
+  const [inquirySaving, setInquirySaving] = useState(false)
+  const [cancelForm, setCancelForm] = useState({ fullName: '', email: '', phone: '', cancelReason: '' })
+  const [cancelErrors, setCancelErrors] = useState({})
+  const [cancelResult, setCancelResult] = useState(null)
 
-  const selectedRoom = useMemo(
+  const selectedRoomBase = useMemo(
     () => roomTypes.find((room) => room.id === selectedRoomId) ?? roomTypes[0],
     [selectedRoomId],
+  )
+  const selectedRoomAvailability = roomAvailability[selectedRoomId]
+  const selectedRoom = useMemo(
+    () => ({
+      ...selectedRoomBase,
+      count: selectedRoomAvailability?.totalRooms ?? selectedRoomBase.count,
+      price: selectedRoomAvailability?.price ?? selectedRoomBase.price,
+      minGuests: selectedRoomAvailability?.minGuests ?? selectedRoomBase.minGuests ?? 1,
+      capacity: selectedRoomAvailability?.capacity ?? selectedRoomBase.capacity,
+      capacityText: selectedRoomAvailability?.capacityText ?? selectedRoomBase.capacityText,
+      bedText: selectedRoomAvailability?.bedText ?? selectedRoomBase.bedText,
+    }),
+    [selectedRoomBase, selectedRoomAvailability],
   )
   const nights = nightsBetween(checkIn, checkOut)
   const dinner = dinnerChoices[dinnerType]
@@ -119,8 +139,10 @@ function HomePage() {
   const genericWhatsAppHref = makeWhatsAppHref(
     `Hello ${siteInfo.shortName}, I want to ask about room availability.`,
   )
-  const preparedWhatsAppHref = preparedBooking ? makeWhatsAppHref(preparedBooking.message) : genericWhatsAppHref
-  const preparedInquiryHref = preparedInquiry ? makeWhatsAppHref(preparedInquiry.message) : genericWhatsAppHref
+
+  useEffect(() => {
+    setGuests((current) => clamp(Number(current), selectedRoom.minGuests, selectedRoom.capacity))
+  }, [selectedRoom.minGuests, selectedRoom.capacity])
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -133,6 +155,39 @@ function HomePage() {
     return () => window.removeEventListener('hashchange', handleHashChange)
   }, [])
 
+  useEffect(() => {
+    let active = true
+
+    async function loadAvailability() {
+      try {
+        const data = await getRooms({
+          checkIn: formatDateInput(checkIn),
+          checkOut: formatDateInput(checkOut),
+        })
+        if (!active) return
+        setRoomAvailability(Object.fromEntries((data.rooms || []).map((room) => [room.id, room])))
+        setAvailabilityError('')
+      } catch (error) {
+        if (!active) return
+        setAvailabilityError(error.message)
+      }
+    }
+
+    loadAvailability()
+    return () => {
+      active = false
+    }
+  }, [checkIn, checkOut])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    trackView({
+      page,
+      path: `${window.location.pathname}${window.location.hash || '#home'}`,
+      referrer: document.referrer,
+    })
+  }, [page])
+
   function navigate(nextPage) {
     setPage(nextPage)
     setMobileOpen(false)
@@ -140,6 +195,15 @@ function HomePage() {
       window.location.hash = nextPage
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
+  }
+
+  async function refreshAvailability() {
+    const data = await getRooms({
+      checkIn: formatDateInput(checkIn),
+      checkOut: formatDateInput(checkOut),
+    })
+    setRoomAvailability(Object.fromEntries((data.rooms || []).map((room) => [room.id, room])))
+    setAvailabilityError('')
   }
 
   function updateForm(key, value) {
@@ -152,6 +216,12 @@ function HomePage() {
     setInquiryForm((current) => ({ ...current, [key]: value }))
     setPreparedInquiry(null)
     setInquiryErrors((current) => ({ ...current, [key]: undefined }))
+  }
+
+  function updateCancelForm(key, value) {
+    setCancelForm((current) => ({ ...current, [key]: value }))
+    setCancelResult(null)
+    setCancelErrors((current) => ({ ...current, [key]: undefined, submit: undefined }))
   }
 
   function selectDate(date) {
@@ -167,6 +237,15 @@ function HomePage() {
       return
     }
 
+    if (compareDates(date, checkIn) <= 0) {
+      const nextCheckOut = addDays(date, 1)
+      setCheckIn(date)
+      setCheckOut(nextCheckOut)
+      setActiveDate('checkOut')
+      focusCalendar(nextCheckOut)
+      return
+    }
+
     if (compareDates(date, checkIn) > 0) {
       setCheckOut(date)
       focusCalendar(date)
@@ -175,7 +254,26 @@ function HomePage() {
 
   function changeActiveDate(nextActiveDate) {
     setActiveDate(nextActiveDate)
-    focusCalendar(nextActiveDate === 'checkIn' ? checkIn : checkOut)
+    // Do NOT call focusCalendar here — it would reset the calendar view
+    // back to the selected date month, preventing free navigation.
+  }
+
+  function handleCheckInChange(date) {
+    setPreparedBooking(null)
+    setErrors((current) => ({ ...current, date: undefined }))
+    setCheckIn(date)
+    if (compareDates(date, checkOut) >= 0) setCheckOut(addDays(date, 1))
+    setActiveDate('checkOut')
+    focusCalendar(date)
+  }
+
+  function handleCheckOutChange(date) {
+    setPreparedBooking(null)
+    setErrors((current) => ({ ...current, date: undefined }))
+    if (compareDates(date, checkIn) > 0) {
+      setCheckOut(date)
+      focusCalendar(date)
+    }
   }
 
   function changeDateMode(nextMode) {
@@ -206,11 +304,13 @@ function HomePage() {
     const nextErrors = {}
     const cleanPhone = form.phone.replace(/\D/g, '')
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
+    const availability = roomAvailability[selectedRoom.id]
 
     if (!form.fullName.trim()) nextErrors.fullName = 'Full name is required.'
     if (!emailOk) nextErrors.email = 'Enter a valid email address.'
     if (cleanPhone.length < 7 || cleanPhone.length > 15) nextErrors.phone = 'Enter a valid phone number.'
-    if (Number(guests) > selectedRoom.capacity) nextErrors.room = `${selectedRoom.name} fits up to ${selectedRoom.capacity} guest${selectedRoom.capacity === 1 ? '' : 's'}.`
+    if (Number(guests) < selectedRoom.minGuests || Number(guests) > selectedRoom.capacity) nextErrors.room = `${selectedRoom.name} accepts ${guestRangeText(selectedRoom)}.`
+    if (availability && availability.availableRooms < 1) nextErrors.room = `${selectedRoom.name} is fully booked for these dates.`
     if (compareDates(checkIn, startOfToday()) < 0) nextErrors.date = 'Check-in date cannot be in the past.'
     if (compareDates(checkOut, checkIn) <= 0) nextErrors.date = 'Check-out must be after check-in.'
 
@@ -218,7 +318,7 @@ function HomePage() {
     return Object.keys(nextErrors).length === 0
   }
 
-  function handleBookingSubmit(event) {
+  async function handleBookingSubmit(event) {
     event.preventDefault()
 
     if (!validateBooking()) {
@@ -226,24 +326,34 @@ function HomePage() {
       return
     }
 
-    const reference = makeReference(selectedRoom, form.phone, checkIn)
-    const message = buildBookingMessage({
-      reference,
-      form,
-      selectedRoom,
-      guests,
-      checkIn,
-      checkOut,
-      nights,
-      dinnerIncluded,
-      dinner,
-      foodNote,
-      airportPickup,
-      airportDrop,
-      totals,
-    })
+    setBookingSaving(true)
+    setPreparedBooking(null)
+    setErrors((current) => ({ ...current, submit: undefined }))
 
-    setPreparedBooking({ reference, message })
+    try {
+      const response = await createBooking({
+        fullName: form.fullName,
+        email: form.email,
+        phone: form.phone,
+        roomTypeId: selectedRoom.id,
+        guests,
+        checkIn: formatDateInput(checkIn),
+        checkOut: formatDateInput(checkOut),
+        dinnerIncluded,
+        dinnerType,
+        foodNote,
+        airportPickup,
+        airportDrop,
+      })
+
+      setPreparedBooking({ reference: response.booking.reference, booking: response.booking })
+      setCancelForm((current) => ({ ...current, fullName: form.fullName, email: form.email, phone: form.phone }))
+      await refreshAvailability()
+    } catch (error) {
+      setErrors((current) => ({ ...current, submit: error.message }))
+    } finally {
+      setBookingSaving(false)
+    }
   }
 
   function resetBooking() {
@@ -266,9 +376,44 @@ function HomePage() {
     setForm({ fullName: '', email: '', phone: '' })
     setErrors({})
     setPreparedBooking(null)
+    setCancelForm({ fullName: '', email: '', phone: '', cancelReason: '' })
+    setCancelErrors({})
+    setCancelResult(null)
   }
 
-  function handleInquirySubmit(event) {
+  async function handleCancelSubmit(event) {
+    event?.preventDefault()
+
+    const nextErrors = {}
+    const cleanPhone = cancelForm.phone.replace(/\D/g, '')
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cancelForm.email.trim())
+    if (!cancelForm.fullName.trim()) nextErrors.fullName = 'Full name is required.'
+    if (!emailOk) nextErrors.email = 'Enter the booking email address.'
+    if (cleanPhone.length < 7 || cleanPhone.length > 15) nextErrors.phone = 'Enter the booking phone number.'
+
+    setCancelErrors(nextErrors)
+    if (Object.keys(nextErrors).length > 0) return
+
+    setBookingSaving(true)
+    setCancelResult(null)
+
+    try {
+      const response = await cancelGuestBooking({
+        fullName: cancelForm.fullName,
+        email: cancelForm.email,
+        phone: cancelForm.phone,
+        cancelReason: cancelForm.cancelReason,
+      })
+      setCancelResult(response.booking)
+      await refreshAvailability()
+    } catch (error) {
+      setCancelErrors((current) => ({ ...current, submit: error.message }))
+    } finally {
+      setBookingSaving(false)
+    }
+  }
+
+  async function handleInquirySubmit(event) {
     event.preventDefault()
 
     const nextErrors = {}
@@ -286,15 +431,19 @@ function HomePage() {
       return
     }
 
-    setPreparedInquiry({
-      message: [
-        `Inquiry: ${siteInfo.shortName}`,
-        `Name: ${inquiryForm.fullName.trim()}`,
-        `Email: ${inquiryForm.email.trim()}`,
-        `Phone: ${inquiryForm.phone.trim()}`,
-        `Message: ${inquiryForm.message.trim()}`,
-      ].join('\n'),
-    })
+    setInquirySaving(true)
+    setPreparedInquiry(null)
+
+    try {
+      const response = await createInquiry(inquiryForm)
+      setPreparedInquiry({
+        id: response.inquiry.id,
+      })
+    } catch (error) {
+      setInquiryErrors((current) => ({ ...current, submit: error.message }))
+    } finally {
+      setInquirySaving(false)
+    }
   }
 
   function resetInquiry() {
@@ -313,7 +462,7 @@ function HomePage() {
       />
 
       <main>
-        {page === 'home' && <HomeLanding genericWhatsAppHref={genericWhatsAppHref} onNavigate={navigate} />}
+        {page === 'home' && <HomeLanding onNavigate={navigate} />}
         {page === 'booking' && (
           <BookingPage
             activeDate={activeDate}
@@ -329,12 +478,21 @@ function HomePage() {
             errors={errors}
             form={form}
             guests={guests}
+            availabilityError={availabilityError}
+            bookingSaving={bookingSaving}
+            cancelErrors={cancelErrors}
+            cancelForm={cancelForm}
+            cancelResult={cancelResult}
             nights={nights}
             onActiveDateChange={changeActiveDate}
             onCalendarMove={moveCalendar}
             onCancel={resetBooking}
+            onCancelBookingSubmit={handleCancelSubmit}
+            onCancelFormChange={updateCancelForm}
             onDateModeChange={changeDateMode}
             onDateSelect={selectDate}
+            onCheckInChange={handleCheckInChange}
+            onCheckOutChange={handleCheckOutChange}
             onDinnerIncludedChange={(value) => {
               setDinnerIncluded(value)
               setPreparedBooking(null)
@@ -364,13 +522,13 @@ function HomePage() {
             onRoomChange={(value) => {
               const nextRoom = roomTypes.find((room) => room.id === value) ?? roomTypes[0]
               setSelectedRoomId(value)
-              setGuests((current) => Math.min(Number(current), nextRoom.capacity))
+              setGuests((current) => clamp(Number(current), nextRoom.minGuests ?? 1, nextRoom.capacity))
               setPreparedBooking(null)
               setErrors((current) => ({ ...current, room: undefined }))
             }}
             onSubmit={handleBookingSubmit}
             preparedBooking={preparedBooking}
-            preparedWhatsAppHref={preparedWhatsAppHref}
+            roomAvailability={roomAvailability}
             selectedRoom={selectedRoom}
             selectedRoomId={selectedRoomId}
             foodNote={foodNote}
@@ -378,7 +536,7 @@ function HomePage() {
           />
         )}
         {page === 'services' && <ServicesPage onNavigate={navigate} />}
-        {page === 'location' && <LocationPage onNavigate={navigate} />}
+        {page === 'location' && <LocationPage />}
         {page === 'inquiry' && (
           <InquiryPage
             errors={inquiryErrors}
@@ -387,7 +545,7 @@ function HomePage() {
             onChange={updateInquiry}
             onSubmit={handleInquirySubmit}
             preparedInquiry={preparedInquiry}
-            preparedInquiryHref={preparedInquiryHref}
+            saving={inquirySaving}
           />
         )}
       </main>
@@ -463,7 +621,7 @@ function Header({ currentPage, mobileOpen, onMenuToggle, onNavigate }) {
   )
 }
 
-function HomeLanding({ genericWhatsAppHref, onNavigate }) {
+function HomeLanding({ onNavigate }) {
   return (
     <>
       <section className="relative min-h-[calc(100svh-4rem)] overflow-hidden bg-[#211d19] text-white">
@@ -483,10 +641,6 @@ function HomeLanding({ genericWhatsAppHref, onNavigate }) {
               <button className="hero-outline-action" type="button" onClick={() => onNavigate('booking')}>
                 View Rooms
               </button>
-              <a className="hero-outline-action" href={genericWhatsAppHref} target="_blank" rel="noreferrer">
-                <MessageCircle size={19} aria-hidden="true" />
-                WhatsApp
-              </a>
             </div>
             <div className="mt-10 grid max-w-xl grid-cols-3 border-y border-white/25 py-4">
               <HeroFact value={String(totalRoomCount)} label="Rooms" />
@@ -507,7 +661,7 @@ function HomeLanding({ genericWhatsAppHref, onNavigate }) {
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             <HomeOption icon={BedDouble} title="Rooms from NPR 799" text="Choose a room and book from the same page." onClick={() => onNavigate('booking')} />
             <HomeOption icon={Utensils} title="Food and drinks" text="Every kind of food is available, with alcohol and other drinks for adult guests." onClick={() => onNavigate('services')} />
-            <HomeOption icon={MessageCircle} title="Inquiry first" text="Guests can ask questions before sending a booking request." onClick={() => onNavigate('inquiry')} />
+            <HomeOption icon={MessageCircle} title="Inquiry first" text="Guests can ask questions before booking a room." onClick={() => onNavigate('inquiry')} />
           </div>
 
           <div className="mt-10 grid gap-3 border-y border-[#d9c8ad] py-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -558,12 +712,21 @@ function BookingPage({
   foodNote,
   form,
   guests,
+  availabilityError,
+  bookingSaving,
+  cancelErrors,
+  cancelForm,
+  cancelResult,
   nights,
   onActiveDateChange,
   onCalendarMove,
   onCancel,
+  onCancelBookingSubmit,
+  onCancelFormChange,
   onDateModeChange,
   onDateSelect,
+  onCheckInChange,
+  onCheckOutChange,
   onDinnerIncludedChange,
   onDinnerTypeChange,
   onDropChange,
@@ -574,7 +737,7 @@ function BookingPage({
   onRoomChange,
   onSubmit,
   preparedBooking,
-  preparedWhatsAppHref,
+  roomAvailability,
   selectedRoom,
   selectedRoomId,
   totals,
@@ -592,34 +755,43 @@ function BookingPage({
           <div className="grid gap-6">
             <BookingPanel number="1" title="Choose room">
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-                {roomTypes.map((room) => (
-                  <button
-                    key={room.id}
-                    className={`room-choice ${selectedRoomId === room.id ? 'room-choice-active' : ''}`}
-                    type="button"
-                    onClick={() => onRoomChange(room.id)}
-                  >
-                    <img className="aspect-[4/3] w-full rounded object-cover" src={room.image} alt={`${room.name} room`} />
-                    <span className="mt-3 block font-bold">{room.name}</span>
-                    <span className="mt-1 block text-sm">{formatNpr(room.price)} per night</span>
-                  </button>
-                ))}
+                {roomTypes.map((room) => {
+                  const liveRoom = roomAvailability[room.id]
+                  const availableRooms = liveRoom?.availableRooms ?? room.count
+                  const totalRooms = liveRoom?.totalRooms ?? room.count
+                  const blockedRooms = liveRoom?.blockedRooms ?? 0
+                  const disabled = availableRooms < 1
+
+                  return (
+                    <button
+                      key={room.id}
+                      className={`room-choice ${selectedRoomId === room.id ? 'room-choice-active' : ''} ${disabled ? 'room-choice-disabled' : ''}`}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => onRoomChange(room.id)}
+                    >
+                      <img className="aspect-[4/3] w-full rounded object-cover" src={room.image} alt={`${room.name} room`} />
+                      <span className="mt-3 block font-bold">{room.name}</span>
+                      <span className="mt-1 block text-sm font-semibold text-[#176f46]">
+                        {disabled ? 'All booked' : `${availableRooms} of ${totalRooms} rooms left`}
+                      </span>
+                      {blockedRooms > 0 && <span className="mt-1 block text-xs font-bold text-[#8a3a32]">{blockedRooms} unavailable for maintenance/hold</span>}
+                      <span className="mt-1 block text-sm">{formatNpr(liveRoom?.price ?? room.price)} per night</span>
+                    </button>
+                  )
+                })}
               </div>
-              <div className="mt-4 grid gap-4 md:grid-cols-[1fr_220px]">
+              {availabilityError && <p className="mt-3 text-sm font-semibold text-[#8a3a32]">Availability is not connected yet: {availabilityError}</p>}
+              <div className="mt-4">
                 <div className="rounded-md bg-[#f7efe2] p-4">
                   <p className="font-bold text-[#241f1a]">{selectedRoom.name}</p>
                   <p className="mt-1 text-sm leading-6 text-[#625647]">{selectedRoom.summary}</p>
+                  <p className="mt-2 text-sm font-bold text-[#176f46]">
+                    {(roomAvailability[selectedRoom.id]?.availableRooms ?? selectedRoom.count) > 0
+                      ? `${roomAvailability[selectedRoom.id]?.availableRooms ?? selectedRoom.count} of ${selectedRoom.count} rooms free for these dates`
+                      : 'All booked for these dates'}
+                  </p>
                 </div>
-                <label className="grid gap-2">
-                  <span className="field-label">Guests</span>
-                  <select className="field-control" value={guests} onChange={(event) => onGuestsChange(event.target.value)}>
-                    {Array.from({ length: 8 }, (_, index) => index + 1).map((count) => (
-                      <option key={count} value={count}>
-                        {count} guest{count === 1 ? '' : 's'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 {sharedRoomFacilities.map((facility) => (
@@ -633,7 +805,7 @@ function BookingPage({
             </BookingPanel>
 
             <BookingPanel number="2" title="Choose dates">
-              <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+              <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
                 <div className="grid content-start gap-3">
                   <div className="flex rounded-md border border-[#d9c8ad] bg-[#f7efe2] p-1">
                     {['AD', 'BS'].map((mode) => (
@@ -649,12 +821,32 @@ function BookingPage({
                       </button>
                     ))}
                   </div>
-                  <DateSummaryButton active={activeDate === 'checkIn'} date={checkIn} label="Check-in" onClick={() => onActiveDateChange('checkIn')} />
-                  <DateSummaryButton active={activeDate === 'checkOut'} date={checkOut} label="Check-out" onClick={() => onActiveDateChange('checkOut')} />
+                  <DateSummaryButton active={activeDate === 'checkIn'} date={checkIn} dateMode={dateMode} label="Check-in" onClick={() => onActiveDateChange('checkIn')} />
+                  <DateSummaryButton active={activeDate === 'checkOut'} date={checkOut} dateMode={dateMode} label="Check-out" onClick={() => onActiveDateChange('checkOut')} />
+                  <div className="date-entry-grid">
+                    <DateEntryInput
+                      key={`check-in-${dateMode}-${formatDateInput(checkIn)}`}
+                      date={checkIn}
+                      dateMode={dateMode}
+                      label="Check-in"
+                      minDate={startOfToday()}
+                      onChange={onCheckInChange}
+                    />
+                    <DateEntryInput
+                      key={`check-out-${dateMode}-${formatDateInput(checkOut)}`}
+                      date={checkOut}
+                      dateMode={dateMode}
+                      label="Check-out"
+                      minDate={addDays(checkIn, 1)}
+                      onChange={onCheckOutChange}
+                    />
+                  </div>
                   {errors.date && <span className="text-sm font-semibold text-[#b42318]">{errors.date}</span>}
+                  <p className="text-xs leading-5 text-[#8a7863]">
+                    Type a {dateMode} date above or click the calendar. Checkout time: <strong>12:00 PM</strong>.
+                  </p>
                 </div>
                 <CalendarGrid
-                  activeDate={activeDate}
                   adCursor={adCursor}
                   bsCursor={bsCursor}
                   checkIn={checkIn}
@@ -662,6 +854,20 @@ function BookingPage({
                   dateMode={dateMode}
                   onMove={onCalendarMove}
                   onSelect={onDateSelect}
+                />
+                <p className="text-sm font-semibold text-[#625647] lg:col-span-2">
+                  {roomAvailability[selectedRoom.id]?.availableRooms > 0
+                    ? `${selectedRoom.name}: ${roomAvailability[selectedRoom.id].availableRooms} room${roomAvailability[selectedRoom.id].availableRooms === 1 ? '' : 's'} available for this stay.`
+                    : `${selectedRoom.name}: all booked for this stay.`}
+                </p>
+                <BookingInlineSummary
+                  dinnerIncluded={dinnerIncluded}
+                  dinnerType={dinnerType}
+                  guests={guests}
+                  nights={nights}
+                  onGuestsChange={onGuestsChange}
+                  selectedRoom={selectedRoom}
+                  totals={totals}
                 />
               </div>
             </BookingPanel>
@@ -743,19 +949,14 @@ function BookingPage({
                 <TextField error={errors.email} label="Email" name="email" onChange={(value) => onFormChange('email', value)} placeholder="guest@example.com" type="email" value={form.email} />
                 <TextField error={errors.phone} label="Phone number" name="phone" onChange={(value) => onFormChange('phone', value)} placeholder="+977 98..." type="tel" value={form.phone} />
               </div>
+              {errors.submit && <p className="mt-4 text-sm font-semibold text-[#b42318]">{errors.submit}</p>}
 
               <div className="form-action-area">
                 <div className="form-primary-actions">
-                  <button className="primary-action" type="submit">
+                  <button className="primary-action" type="submit" disabled={bookingSaving}>
                     <Send size={18} aria-hidden="true" />
-                    Prepare Request
+                    {bookingSaving ? 'Saving...' : 'Book Room'}
                   </button>
-                  {preparedBooking && (
-                    <a className="whatsapp-action" href={preparedWhatsAppHref} target="_blank" rel="noreferrer">
-                      <MessageCircle size={18} aria-hidden="true" />
-                      Send on WhatsApp
-                    </a>
-                  )}
                 </div>
                 <button className="reset-action" type="button" onClick={onCancel}>
                   Clear booking form
@@ -764,14 +965,44 @@ function BookingPage({
 
               {preparedBooking && (
                 <div className="mt-4 rounded-md border border-[#176f46]/35 bg-[#eff8f2] p-4 text-[#155d34]">
-                  <p className="font-bold">Booking request ready.</p>
-                  <p className="mt-1 text-sm">Reference: {preparedBooking.reference}. Send it on WhatsApp or call the hotel to confirm availability.</p>
+                  <p className="font-bold">Booking confirmed.</p>
+                  <p className="mt-1 text-sm">Reference: {preparedBooking.reference}. Your booking is saved and the hotel has been notified.</p>
                 </div>
               )}
             </BookingPanel>
+
+            <BookingPanel number="5" title="Cancel booking">
+              <div className="grid gap-4">
+                <p className="text-sm leading-6 text-[#625647]">Cancel with the same full name, email and phone number used for booking. Cancelled bookings return the room to availability.</p>
+                <div className="grid gap-4 md:grid-cols-3">
+                  <TextField error={cancelErrors.fullName} label="Full name" name="cancelFullName" onChange={(value) => onCancelFormChange('fullName', value)} placeholder="Guest full name" value={cancelForm.fullName} />
+                  <TextField error={cancelErrors.email} label="Email" name="cancelEmail" onChange={(value) => onCancelFormChange('email', value)} placeholder="guest@example.com" type="email" value={cancelForm.email} />
+                  <TextField error={cancelErrors.phone} label="Phone number" name="cancelPhone" onChange={(value) => onCancelFormChange('phone', value)} placeholder="+977 98..." type="tel" value={cancelForm.phone} />
+                </div>
+                <label className="grid gap-2">
+                  <span className="field-label">Cancel reason</span>
+                  <textarea
+                    className="field-control min-h-24 py-3"
+                    onChange={(event) => onCancelFormChange('cancelReason', event.target.value)}
+                    placeholder="Optional reason"
+                    value={cancelForm.cancelReason}
+                  />
+                </label>
+                {cancelErrors.submit && <p className="text-sm font-semibold text-[#b42318]">{cancelErrors.submit}</p>}
+                <button className="secondary-action justify-self-start" type="button" disabled={bookingSaving} onClick={onCancelBookingSubmit}>
+                  Cancel booking
+                </button>
+                {cancelResult && (
+                  <div className="rounded-md border border-[#176f46]/35 bg-[#eff8f2] p-4 text-[#155d34]">
+                    <p className="font-bold">Booking cancelled.</p>
+                    <p className="mt-1 text-sm">{cancelResult.fullName}'s booking has been cancelled and room availability has been updated.</p>
+                  </div>
+                )}
+              </div>
+            </BookingPanel>
           </div>
 
-          <BookingPricePanel airportDrop={airportDrop} airportPickup={airportPickup} dinnerIncluded={dinnerIncluded} dinnerType={dinnerType} guests={guests} nights={nights} selectedRoom={selectedRoom} totals={totals} />
+          <BookingPricePanel airportDrop={airportDrop} airportPickup={airportPickup} dinnerIncluded={dinnerIncluded} dinnerType={dinnerType} guests={guests} nights={nights} selectedRoom={selectedRoom} roomAvailability={roomAvailability[selectedRoom.id]} totals={totals} />
         </form>
       </div>
     </section>
@@ -807,17 +1038,74 @@ function TextField({ error, label, name, onChange, placeholder, type = 'text', v
   )
 }
 
-function DateSummaryButton({ active, date, label, onClick }) {
+function DateSummaryButton({ active, date, dateMode, label, onClick }) {
+  const isCheckOut = label === 'Check-out'
+  const primaryDate = dateMode === 'BS' ? formatBsDate(date) : formatAdDate(date)
+  const secondaryDate = dateMode === 'BS' ? formatAdDate(date) : formatBsDate(date)
+
   return (
     <button className={`date-summary-button ${active ? 'date-summary-button-active' : ''}`} type="button" onClick={onClick}>
       <span className="block text-sm font-bold text-[#7a1f2b]">{label}</span>
-      <span className="mt-2 block text-lg font-bold text-[#241f1a]">{formatAdDate(date)}</span>
-      <span className="mt-1 block text-sm text-[#625647]">{formatBsDate(date)}</span>
+      <span className="mt-2 block text-lg font-bold text-[#241f1a]">{primaryDate}</span>
+      <span className="mt-1 block text-sm text-[#625647]">{secondaryDate}</span>
+      {isCheckOut && (
+        <span className="mt-1 block text-xs font-bold text-[#7a1f2b]">Checkout by 12:00 PM (Nepali time)</span>
+      )}
     </button>
   )
 }
 
-function CalendarGrid({ activeDate, adCursor, bsCursor, checkIn, checkOut, dateMode, onMove, onSelect }) {
+function DateEntryInput({ date, dateMode, label, minDate, onChange }) {
+  const [draft, setDraft] = useState(() => formatBsInput(date))
+
+  if (dateMode === 'AD') {
+    return (
+      <label className="date-entry-field">
+        <span>{label} AD</span>
+        <input
+          type="date"
+          className="field-control date-entry-control"
+          value={formatDateInput(date)}
+          min={formatDateInput(minDate)}
+          onChange={(event) => {
+            if (!event.target.value) return
+            const nextDate = parseDateInput(event.target.value)
+            if (!isNaN(nextDate.getTime())) onChange(nextDate)
+          }}
+        />
+      </label>
+    )
+  }
+
+  return (
+    <label className="date-entry-field">
+      <span>{label} BS</span>
+      <div className="date-entry-wrap">
+        <input
+          type="text"
+          inputMode="numeric"
+          className="field-control date-entry-control date-entry-bs"
+          placeholder="2083-02-02"
+          value={draft}
+          onBlur={() => setDraft(formatBsInput(date))}
+          onChange={(event) => {
+            const nextValue = event.target.value
+            setDraft(nextValue)
+
+            const nextBsDate = parseBsInput(nextValue)
+            if (!nextBsDate) return
+
+            const nextDate = bsToAd(nextBsDate)
+            if (compareDates(nextDate, minDate) >= 0) onChange(nextDate)
+          }}
+        />
+        <span>BS</span>
+      </div>
+    </label>
+  )
+}
+
+function CalendarGrid({ adCursor, bsCursor, checkIn, checkOut, dateMode, onMove, onSelect }) {
   const today = startOfToday()
   const cells = dateMode === 'AD' ? getAdCalendarCells(adCursor) : getBsCalendarCells(bsCursor)
   const title =
@@ -827,46 +1115,51 @@ function CalendarGrid({ activeDate, adCursor, bsCursor, checkIn, checkOut, dateM
 
   return (
     <div className="calendar-panel">
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="calendar-header">
         <button className="calendar-nav-button" type="button" onClick={() => onMove(-1)} aria-label="Previous month">
           <ChevronLeft size={18} aria-hidden="true" />
         </button>
         <div className="text-center">
-          <p className="font-bold text-[#241f1a]">{title}</p>
-          <p className="text-sm text-[#625647]">Selecting {activeDate === 'checkIn' ? 'check-in' : 'check-out'}</p>
+          <p className="calendar-month-title">{title}</p>
         </div>
         <button className="calendar-nav-button" type="button" onClick={() => onMove(1)} aria-label="Next month">
           <ChevronRight size={18} aria-hidden="true" />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-[#625647]">
+      <div className="calendar-week-row">
         {weekLabels.map((day) => (
-          <span key={day} className="py-2">
+          <span key={day}>
             {day}
           </span>
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
+      <div className="calendar-grid">
         {cells.map((cell, index) => {
-          if (!cell) return <span key={`blank-${index}`} className="aspect-square" />
+          if (!cell) return <span key={`blank-${index}`} className="calendar-blank" />
 
           const selectedCheckIn = sameDate(cell.date, checkIn)
           const selectedCheckOut = sameDate(cell.date, checkOut)
           const inRange = compareDates(cell.date, checkIn) > 0 && compareDates(cell.date, checkOut) < 0
-          const disabled = activeDate === 'checkIn' ? compareDates(cell.date, today) < 0 : compareDates(cell.date, checkIn) <= 0
+          // Allow today and all future dates; only disable strictly past dates
+          const disabled = compareDates(cell.date, today) < 0
+          const isToday = sameDate(cell.date, today)
           const label = dateMode === 'BS' ? toNepaliNumber(cell.day) : cell.day
 
           return (
             <button
               key={cell.key}
-              className={`calendar-day ${selectedCheckIn || selectedCheckOut ? 'calendar-day-selected' : ''} ${inRange ? 'calendar-day-range' : ''}`}
+              className={`calendar-day ${isToday && !selectedCheckIn && !selectedCheckOut ? 'calendar-day-today' : ''} ${selectedCheckIn ? 'calendar-day-start' : ''} ${selectedCheckOut ? 'calendar-day-end' : ''} ${inRange ? 'calendar-day-range' : ''}`}
               type="button"
               disabled={disabled}
               onClick={() => onSelect(cell.date)}
+              title={isToday ? 'Today – available to select' : undefined}
             >
               {label}
+              {isToday && !selectedCheckIn && !selectedCheckOut && (
+                <span style={{ display: 'block', fontSize: '0.55rem', lineHeight: 1, marginTop: '2px', opacity: 0.75 }}>today</span>
+              )}
             </button>
           )
         })}
@@ -884,16 +1177,46 @@ function InfoLine({ icon: Icon, text }) {
   )
 }
 
-function BookingPricePanel({ airportDrop, airportPickup, dinnerIncluded, dinnerType, guests, nights, selectedRoom, totals }) {
+function BookingInlineSummary({ dinnerIncluded, dinnerType, guests, nights, onGuestsChange, selectedRoom, totals }) {
   const dinner = dinnerChoices[dinnerType]
 
   return (
-    <aside className="price-panel lg:sticky lg:top-24">
+    <div className="booking-inline-summary">
+      <label className="grid gap-2">
+        <span className="field-label">Guests</span>
+        <select className="field-control" value={guests} onChange={(event) => onGuestsChange(event.target.value)}>
+          {guestOptions(selectedRoom).map((count) => (
+            <option key={count} value={count}>
+              {count} guest{count === 1 ? '' : 's'}
+            </option>
+          ))}
+        </select>
+        <span className="text-xs font-semibold text-[#625647]">{guestRangeText(selectedRoom)}</span>
+      </label>
+      <div className="booking-inline-total">
+        <span>Estimated total</span>
+        <strong>{formatNpr(totals.grandTotal)}</strong>
+        <small>
+          {formatNpr(selectedRoom.price)} x {nights} night{nights === 1 ? '' : 's'}
+          {dinnerIncluded ? ` + ${dinner.label} for ${guests}` : ''}
+        </small>
+      </div>
+    </div>
+  )
+}
+
+function BookingPricePanel({ airportDrop, airportPickup, dinnerIncluded, dinnerType, guests, nights, selectedRoom, roomAvailability, totals }) {
+  const dinner = dinnerChoices[dinnerType]
+  const availableRooms = roomAvailability?.availableRooms ?? selectedRoom.count
+  const totalRooms = roomAvailability?.totalRooms ?? selectedRoom.count
+
+  return (
+    <aside className="price-panel hidden lg:sticky lg:top-24 lg:block">
       <img className="aspect-[4/3] w-full rounded object-cover" src={selectedRoom.image} alt={`${selectedRoom.name} room`} />
       <div className="mt-5">
-        <p className="text-sm font-bold text-[#7a1f2b]">{selectedRoom.count} room{selectedRoom.count === 1 ? '' : 's'} in this type</p>
+        <p className="text-sm font-bold text-[#7a1f2b]">{availableRooms > 0 ? `${availableRooms} of ${totalRooms} rooms available` : 'All booked for selected dates'}</p>
         <h3 className="mt-1 text-2xl font-bold text-[#241f1a]">{selectedRoom.name}</h3>
-        <p className="mt-2 text-[#625647]">{selectedRoom.bedText}. Private toilet and fan included.</p>
+        <p className="mt-2 text-[#625647]">{selectedRoom.bedText}. {guestRangeText(selectedRoom)}. Private toilet and fan included.</p>
       </div>
 
       <div className="mt-6 grid gap-3 border-y border-[#d9c8ad] py-5">
@@ -953,7 +1276,7 @@ function ServicesPage({ onNavigate }) {
           </div>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <button className="primary-action" type="button" onClick={() => onNavigate('booking')}>
-              Book With Food Option
+              Book
             </button>
             <button className="secondary-action" type="button" onClick={() => onNavigate('inquiry')}>
               Ask First
@@ -967,10 +1290,10 @@ function ServicesPage({ onNavigate }) {
   )
 }
 
-function LocationPage({ onNavigate }) {
+function LocationPage() {
   return (
     <section className="page-shell">
-      <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[0.85fr_1.15fr]">
+      <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.78fr)]">
         <div>
           <PageIntro
             align="left"
@@ -991,15 +1314,11 @@ function LocationPage({ onNavigate }) {
               <MapPin size={18} aria-hidden="true" />
               Open Google Map
             </a>
-            <button className="secondary-action" type="button" onClick={() => onNavigate('booking')}>
-              <Plane size={18} aria-hidden="true" />
-              Request Pickup
-            </button>
           </div>
         </div>
 
         <iframe
-          className="min-h-[420px] w-full rounded-md border border-[#d9c8ad]"
+          className="location-map-frame"
           src={siteInfo.mapEmbedSrc}
           title="Kamalamai Guest House map"
           allowFullScreen
@@ -1007,11 +1326,43 @@ function LocationPage({ onNavigate }) {
           referrerPolicy="no-referrer-when-downgrade"
         />
       </div>
+
+      <div className="mx-auto mt-10 max-w-7xl">
+        <div className="location-table-head">
+          <div>
+            <p className="font-bold text-[#7a1f2b]">Places to visit</p>
+            <h2 className="mt-1 text-2xl font-bold text-[#241f1a]">Popular Kathmandu valley spots</h2>
+          </div>
+          <p>Guests can use these links to plan temple visits, heritage walks, food areas and day trips.</p>
+        </div>
+        <div className="location-table">
+          <div className="location-table-row location-table-row-head">
+            <span>Place</span>
+            <span>Description</span>
+            <span>Map</span>
+          </div>
+          {touristPlaces.map((item) => (
+            <div key={item.place} className="location-table-row">
+              <strong>{item.place}</strong>
+              <span>{item.description}</span>
+              <a
+                className="location-map-link"
+                href={item.mapUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <MapPin size={13} aria-hidden="true" />
+                Open Map
+              </a>
+            </div>
+          ))}
+        </div>
+      </div>
     </section>
   )
 }
 
-function InquiryPage({ errors, form, onCancel, onChange, onSubmit, preparedInquiry, preparedInquiryHref }) {
+function InquiryPage({ errors, form, onCancel, onChange, onSubmit, preparedInquiry, saving }) {
   return (
     <section className="page-shell">
       <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
@@ -1044,26 +1395,21 @@ function InquiryPage({ errors, form, onCancel, onChange, onSubmit, preparedInqui
 
           <div className="form-action-area">
             <div className="form-primary-actions">
-              <button className="primary-action" type="submit">
+              <button className="primary-action" type="submit" disabled={saving}>
                 <Send size={18} aria-hidden="true" />
-                Prepare Inquiry
+                {saving ? 'Saving...' : 'Prepare Inquiry'}
               </button>
-              {preparedInquiry && (
-                <a className="whatsapp-action" href={preparedInquiryHref} target="_blank" rel="noreferrer">
-                  <MessageCircle size={18} aria-hidden="true" />
-                  Send on WhatsApp
-                </a>
-              )}
             </div>
             <button className="reset-action" type="button" onClick={onCancel}>
               Clear inquiry form
             </button>
           </div>
+          {errors.submit && <p className="mt-4 text-sm font-semibold text-[#b42318]">{errors.submit}</p>}
 
           {preparedInquiry && (
             <div className="mt-4 rounded-md border border-[#176f46]/35 bg-[#eff8f2] p-4 text-[#155d34]">
-              <p className="font-bold">Inquiry ready.</p>
-              <p className="mt-1 text-sm">Send it on WhatsApp so the hotel can reply directly.</p>
+              <p className="font-bold">Inquiry sent.</p>
+              <p className="mt-1 text-sm">Inquiry #{preparedInquiry.id} is saved in admin and the hotel has been notified.</p>
             </div>
           )}
         </form>
@@ -1082,8 +1428,8 @@ function PageIntro({ align = 'center', eyebrow, text, title }) {
       className={align === 'center' ? 'mx-auto max-w-3xl text-center' : 'max-w-2xl'}
     >
       <p className="font-bold text-[#7a1f2b]">{eyebrow}</p>
-      <h1 className="mt-2 font-serif text-4xl leading-tight text-[#241f1a] sm:text-5xl">{title}</h1>
-      <p className="mt-4 leading-8 text-[#625647]">{text}</p>
+      <h1 className="mt-2 font-serif text-3xl leading-tight text-[#241f1a] sm:text-5xl">{title}</h1>
+      <p className="mt-3 leading-7 text-[#625647] sm:mt-4 sm:leading-8">{text}</p>
     </motion.div>
   )
 }
@@ -1092,8 +1438,8 @@ function SectionHeading({ eyebrow, text, title }) {
   return (
     <div className="mx-auto max-w-3xl text-center">
       <p className="font-bold text-[#7a1f2b]">{eyebrow}</p>
-      <h2 className="mt-2 font-serif text-4xl leading-tight text-[#241f1a] sm:text-5xl">{title}</h2>
-      <p className="mt-4 leading-8 text-[#625647]">{text}</p>
+      <h2 className="mt-2 font-serif text-3xl leading-tight text-[#241f1a] sm:text-5xl">{title}</h2>
+      <p className="mt-3 leading-7 text-[#625647] sm:mt-4 sm:leading-8">{text}</p>
     </div>
   )
 }
@@ -1193,55 +1539,6 @@ function moveBsMonth(cursor, direction) {
   return { year: nextYear, month: nextMonth, day: 1 }
 }
 
-function buildBookingMessage({
-  reference,
-  form,
-  selectedRoom,
-  guests,
-  checkIn,
-  checkOut,
-  nights,
-  dinnerIncluded,
-  dinner,
-  foodNote,
-  airportPickup,
-  airportDrop,
-  totals,
-}) {
-  const foodLine = dinnerIncluded
-    ? `${dinner.label}${dinner.price > 0 ? ` (${formatNpr(dinner.price)} per guest)` : ' (price confirmed by hotel)'}`
-    : 'Not included'
-  const airportLine = [
-    airportPickup ? `Pickup ${formatNpr(airportPrices.pickup)}` : null,
-    airportDrop ? `Drop ${formatNpr(airportPrices.drop)}` : null,
-  ]
-    .filter(Boolean)
-    .join(', ')
-
-  return [
-    `Booking request: ${siteInfo.shortName}`,
-    `Reference: ${reference}`,
-    `Name: ${form.fullName.trim()}`,
-    `Email: ${form.email.trim()}`,
-    `Phone: ${form.phone.trim()}`,
-    `Room: ${selectedRoom.name} (${formatNpr(selectedRoom.price)} per night)`,
-    `Guests: ${guests}`,
-    `Check-in: ${formatAdDate(checkIn)} / ${formatBsDate(checkIn)}`,
-    `Check-out: ${formatAdDate(checkOut)} / ${formatBsDate(checkOut)}`,
-    `Nights: ${nights}`,
-    `Food order: ${foodLine}`,
-    `Food note: ${foodNote.trim() || 'No extra note'}`,
-    `Airport pickup/drop: ${airportLine || 'No'}`,
-    `Estimated total: ${formatNpr(totals.grandTotal)}`,
-  ].join('\n')
-}
-
-function makeReference(room, phone, checkIn) {
-  const phoneTail = phone.replace(/\D/g, '').slice(-4) || '0000'
-  const dateCode = formatDateInput(checkIn).replaceAll('-', '')
-  return `KGH-${room.id.toUpperCase()}-${dateCode}-${phoneTail}`
-}
-
 function makeWhatsAppHref(message) {
   const number = siteInfo.whatsappNumber.replace(/\D/g, '')
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`
@@ -1262,11 +1559,61 @@ function formatBsDate(date) {
   return `${bsMonths[bsDate.month - 1].en} ${toNepaliNumber(bsDate.day)}, ${toNepaliNumber(bsDate.year)} BS`
 }
 
+function formatBsInput(date) {
+  const bsDate = adToBs(date)
+  if (!bsDate) return ''
+
+  return `${bsDate.year}-${String(bsDate.month).padStart(2, '0')}-${String(bsDate.day).padStart(2, '0')}`
+}
+
+function parseBsInput(value) {
+  const normalized = fromNepaliNumber(value).trim().replace(/[./\s]+/g, '-')
+  const match = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+  if (!match) return null
+
+  const [, yearValue, monthValue, dayValue] = match
+  const year = Number(yearValue)
+  const month = Number(monthValue)
+  const day = Number(dayValue)
+  const monthDays = bsCalendar[year]?.monthDays
+  if (!monthDays || month < 1 || month > 12) return null
+  if (day < 1 || day > monthDays[month - 1]) return null
+
+  return { year, month, day }
+}
+
+function fromNepaliNumber(value) {
+  return String(value)
+    .split('')
+    .map((character) => {
+      const digit = nepaliDigits.indexOf(character)
+      return digit >= 0 ? String(digit) : character
+    })
+    .join('')
+}
+
 function toNepaliNumber(value) {
   return String(value)
     .split('')
     .map((digit) => nepaliDigits[Number(digit)] ?? digit)
     .join('')
+}
+
+function guestOptions(room) {
+  const min = room.minGuests ?? 1
+  const max = room.capacity ?? min
+  return Array.from({ length: max - min + 1 }, (_, index) => min + index)
+}
+
+function guestRangeText(room) {
+  const min = room.minGuests ?? 1
+  const max = room.capacity ?? min
+  if (min === max) return `${max} guest${max === 1 ? '' : 's'}`
+  return `${min} to ${max} guests`
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max)
 }
 
 function startOfToday() {
