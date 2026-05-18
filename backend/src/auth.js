@@ -1,5 +1,7 @@
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
+const config = require('./config')
+const httpError = require('./utils/httpError')
 
 const TOKEN_ISSUER = 'kamalamai-api'
 const TOKEN_AUDIENCE = 'kamalamai-admin'
@@ -24,7 +26,7 @@ async function authenticateAdmin(prisma, input) {
   return serializeAdmin(admin)
 }
 
-function signAdminToken(admin, env = process.env) {
+function signAdminToken(admin, env = config) {
   const cleanAdmin = serializeAdmin(admin)
   return jwt.sign(
     { email: cleanAdmin.email },
@@ -38,7 +40,7 @@ function signAdminToken(admin, env = process.env) {
   )
 }
 
-async function resolveAdminFromBearer(prisma, authorizationHeader, env = process.env) {
+async function resolveAdminFromBearer(prisma, authorizationHeader, env = config) {
   const token = getBearerToken(authorizationHeader)
   if (!token) throw httpError(401, 'Admin login is required.')
 
@@ -66,7 +68,7 @@ async function resolveAdminFromBearer(prisma, authorizationHeader, env = process
   return serializeAdmin(admin)
 }
 
-function requireAdmin({ prisma, env = process.env } = {}) {
+function requireAdmin({ prisma, env = config } = {}) {
   if (!prisma) throw new Error('requireAdmin needs a prisma client.')
 
   return async function adminAuthMiddleware(req, _res, next) {
@@ -79,11 +81,11 @@ function requireAdmin({ prisma, env = process.env } = {}) {
   }
 }
 
-function getJwtSecret(env = process.env) {
-  const secret = String(env.JWT_SECRET || '').trim()
+function getJwtSecret(env = config) {
+  const secret = String(env.jwtSecret || env.JWT_SECRET || '').trim()
   if (secret.length >= MIN_SECRET_LENGTH) return secret
 
-  if (env.NODE_ENV === 'production') {
+  if ((env.env || env.NODE_ENV) === 'production') {
     throw new Error(`JWT_SECRET must be at least ${MIN_SECRET_LENGTH} characters in production.`)
   }
 
@@ -105,12 +107,6 @@ function serializeAdmin(admin) {
     id: Number(admin.id),
     email: normalizeAdminEmail(admin.email),
   }
-}
-
-function httpError(status, message) {
-  const error = new Error(message)
-  error.status = status
-  return error
 }
 
 module.exports = {

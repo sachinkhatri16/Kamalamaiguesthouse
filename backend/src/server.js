@@ -1,14 +1,13 @@
 const app = require('./app')
+const config = require('./config')
 const { getJwtSecret } = require('./auth')
 const { pool } = require('./db')
 const logger = require('./utils/logger')
 
-const port = Number(process.env.PORT || 4000)
-
 getJwtSecret()
 
-const server = app.listen(port, () => {
-  logger.info(`Kamalamai API running on http://localhost:${port}`)
+const server = app.listen(config.port, () => {
+  logger.info(`Kamalamai API running on http://localhost:${config.port}`)
 })
 
 async function shutdown(signal) {

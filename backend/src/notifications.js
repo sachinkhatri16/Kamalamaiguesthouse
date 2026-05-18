@@ -1,3 +1,5 @@
+const config = require('./config')
+
 const TELEGRAM_API_BASE = 'https://api.telegram.org'
 
 async function notifyBookingConfirmed(booking, options = {}) {
@@ -19,9 +21,9 @@ async function notifyInquiryReceived(inquiry, options = {}) {
 }
 
 async function sendTelegramMessage(text, options = {}) {
-  const env = options.env || process.env
-  const token = getEnv(env, 'TELEGRAM_BOT_TOKEN')
-  const chatId = getEnv(env, 'TELEGRAM_CHAT_ID')
+  const env = options.env || config
+  const token = getEnv(env, 'telegramBotToken', 'TELEGRAM_BOT_TOKEN')
+  const chatId = getEnv(env, 'telegramChatId', 'TELEGRAM_CHAT_ID')
   if (!token || !chatId) return { skipped: true, reason: 'Telegram token or chat id missing' }
 
   const fetchImpl = options.fetch || fetch
@@ -91,8 +93,8 @@ function formatDateKey(value) {
   return date.toISOString().slice(0, 10)
 }
 
-function getEnv(env, key, fallback = '') {
-  return String(env?.[key] || fallback).trim()
+function getEnv(env, configKey, envKey) {
+  return String(env?.[configKey] || env?.[envKey] || '').trim()
 }
 
 module.exports = {

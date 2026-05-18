@@ -1,14 +1,15 @@
-const pino = require('pino');
+const pino = require('pino')
+const config = require('../config')
 
 const logger = pino({
-  level: process.env.LOG_LEVEL || 'info',
-  transport: process.env.NODE_ENV !== 'production' ? {
+  level: config.logLevel,
+  transport: !config.isProduction ? {
     target: 'pino-pretty',
     options: {
       colorize: true,
       translateTime: 'SYS:standard',
-    }
+    },
   } : undefined,
-});
+})
 
-module.exports = logger;
+module.exports = logger
