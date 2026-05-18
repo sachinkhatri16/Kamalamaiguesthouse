@@ -1,4 +1,4 @@
-import logo from '../assets/kamalamai-logo.png'
+import logo from '../../assets/kamalamai-logo.png'
 import { siteInfo } from '../data/site'
 
 function Footer() {

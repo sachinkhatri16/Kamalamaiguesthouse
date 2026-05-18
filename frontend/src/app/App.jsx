@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import HomePage from './pages/HomePage'
-import AdminPage from './pages/AdminPage'
-import './App.css'
+import AdminPage from '../features/admin/AdminPage'
+import HomePage from '../features/site/HomePage'
+import '../shared/styles/app.css'
 
 function App() {
   const [path, setPath] = useState(() => window.location.pathname)

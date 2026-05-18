@@ -14,10 +14,10 @@ import {
   clearAdminToken,
   getAdminToken,
   setAdminToken,
-} from '../utils/api'
-import { roomTypes } from '../data/rooms'
-import { formatNpr } from '../utils/pricing'
-import '../admin.css'
+} from '../../shared/utils/api'
+import { roomTypes } from '../../shared/data/rooms'
+import { formatNpr } from '../../shared/utils/pricing'
+import './admin.css'
 
 const inquiryStatuses = ['OPEN', 'REPLIED', 'CLOSED']
 const blockStatuses = ['ACTIVE', 'RELEASED']
