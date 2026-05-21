@@ -8,8 +8,8 @@
   height: 100svh;
   min-height: 100svh;
   background:
-    linear-gradient(180deg, rgba(255, 253, 248, 0.92), rgba(244, 239, 231, 0.98)),
-    #f4efe7;
+    linear-gradient(180deg, rgba(251, 250, 246, 0.92), rgba(232, 235, 228, 0.98)),
+    #e8ebe4;
   color: var(--ink);
   overflow-x: hidden;
   overflow-y: auto;
@@ -40,12 +40,12 @@
 }
 
 .admin-login-copy {
-  border-left: 5px solid var(--maroon);
+  border-left: 5px solid var(--primary);
   padding-left: 24px;
 }
 
 .admin-login-panel {
-  box-shadow: 0 24px 60px rgba(36, 31, 26, 0.12);
+  box-shadow: 0 24px 60px rgba(30, 40, 31, 0.12);
 }
 
 .admin-login h1,
@@ -63,7 +63,7 @@
 
 .admin-eyebrow {
   margin: 0 0 10px;
-  color: var(--maroon);
+  color: var(--primary);
   font-weight: 800;
 }
 
@@ -119,8 +119,8 @@
 }
 
 .admin-tabs .admin-tab-active {
-  border-color: var(--maroon);
-  color: var(--maroon);
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .admin-panel {
@@ -162,7 +162,7 @@
 
 .admin-metric {
   min-width: 0;
-  border-top: 3px solid var(--maroon);
+  border-top: 3px solid var(--primary);
   background: #fffdf8;
   padding: 16px;
 }
@@ -172,11 +172,11 @@
 }
 
 .admin-metric-warn {
-  border-top-color: #c57c00;
+  border-top-color: #9a6a2f;
 }
 
 .admin-metric-bad {
-  border-top-color: #b42318;
+  border-top-color: #a04438;
 }
 
 .admin-metric span {
@@ -209,7 +209,7 @@
 .admin-field span {
   font-size: 0.875rem;
   font-weight: 800;
-  color: #372f27;
+  color: #303830;
 }
 
 .admin-field input,
@@ -233,8 +233,8 @@
 .admin-field input:focus,
 .admin-field select:focus,
 .admin-field textarea:focus {
-  border-color: var(--maroon);
-  box-shadow: 0 0 0 3px rgba(123, 30, 36, 0.12);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(64, 95, 70, 0.17);
 }
 
 .admin-field textarea {
@@ -276,7 +276,7 @@
   width: 18px;
   height: 18px;
   flex-shrink: 0;
-  accent-color: var(--maroon);
+  accent-color: var(--primary);
   cursor: pointer;
 }
 
@@ -305,9 +305,9 @@
 .admin-success {
   padding: 12px 16px;
   border-radius: 6px;
-  background: #edf7ef;
-  border: 1px solid #b6dfc2;
-  color: #155d34;
+  background: #e8f0e8;
+  border: 1px solid #b9d3bd;
+  color: #315c40;
   font-weight: 700;
   font-size: 0.9rem;
 }
@@ -315,9 +315,9 @@
 .admin-error {
   padding: 12px 16px;
   border-radius: 6px;
-  background: #fef3f2;
-  border: 1px solid #fecdca;
-  color: #b42318;
+  background: #fff3ef;
+  border: 1px solid #e8b9ae;
+  color: #a04438;
   font-weight: 700;
   font-size: 0.9rem;
 }
@@ -333,10 +333,10 @@
 .admin-whoami {
   padding: 12px 16px;
   border-radius: 8px;
-  background: #edf7ef;
-  border: 1px solid #b6dfc2;
+  background: #e8f0e8;
+  border: 1px solid #b9d3bd;
   font-weight: 700;
-  color: #155d34;
+  color: #315c40;
   font-size: 0.9rem;
   margin-bottom: 4px;
 }
@@ -359,8 +359,8 @@
 }
 
 .admin-stock-row-full {
-  border-color: #fecdca;
-  background: #fef3f2;
+  border-color: #e8b9ae;
+  background: #fff3ef;
 }
 
 .admin-stock-row > div:first-child {
@@ -395,7 +395,7 @@
 .admin-stock-meter span {
   display: block;
   height: 100%;
-  background: var(--maroon);
+  background: var(--primary);
   border-radius: 99px;
   transition: width 400ms ease;
 }
@@ -433,7 +433,7 @@
 
 .admin-table td {
   padding: 12px;
-  border-bottom: 1px solid rgba(217, 200, 173, 0.5);
+  border-bottom: 1px solid rgba(205, 211, 200, 0.62);
   vertical-align: top;
   overflow-wrap: anywhere;
 }
@@ -473,7 +473,7 @@
   min-height: 30px;
   align-items: center;
   border-radius: 999px;
-  background: #f7efe2;
+  background: #eef0eb;
   color: var(--muted);
   font-size: 0.78rem;
   font-weight: 900;
@@ -483,29 +483,37 @@
 }
 
 .admin-status-pending {
-  background: #fff8e6;
-  color: #8a5a00;
+  background: #f8efd7;
+  color: #735421;
 }
 
 .admin-status-confirmed {
-  background: #edf7ef;
-  color: #155d34;
+  background: #e8f0e8;
+  color: #315c40;
 }
 
 .admin-status-cancelled,
 .admin-status-no_show {
-  background: #fef3f2;
-  color: #b42318;
+  background: #fff3ef;
+  color: #a04438;
 }
 
 .admin-status-completed {
-  background: #eef4ff;
-  color: #1849a9;
+  background: #edf4f1;
+  color: #2f5d69;
 }
 
 .admin-note-line {
   max-width: 360px;
   overflow-wrap: anywhere;
+}
+
+.admin-expiry-line {
+  font-weight: 800;
+}
+
+.admin-expiry-warning {
+  color: #a04438 !important;
 }
 
 .admin-booking-actions {
@@ -521,8 +529,8 @@
   justify-content: center;
   border: 1px solid var(--green);
   border-radius: 6px;
-  background: #edf7ef;
-  color: #155d34;
+  background: #e8f0e8;
+  color: #315c40;
   font-size: 0.8rem;
   font-weight: 900;
   padding: 0 11px;
@@ -533,20 +541,20 @@
 }
 
 .admin-small-action:hover {
-  border-color: #155d34;
+  border-color: #315c40;
   background: #dff0e5;
   transform: translateY(-1px);
 }
 
 .admin-danger-action {
-  border-color: #fecdca;
-  background: #fef3f2;
-  color: #b42318;
+  border-color: #e8b9ae;
+  background: #fff3ef;
+  color: #a04438;
 }
 
 .admin-danger-action:hover {
-  border-color: #b42318;
-  background: #fee4e2;
+  border-color: #a04438;
+  background: #f4d8d0;
 }
 
 .admin-list {
@@ -559,7 +567,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  border: 1px solid rgba(217, 200, 173, 0.75);
+  border: 1px solid rgba(205, 211, 200, 0.82);
   border-radius: 6px;
   background: #fff;
   padding: 11px 12px;
@@ -644,7 +652,7 @@
   }
 
   .admin-login-copy {
-    border-left: 4px solid var(--maroon);
+    border-left: 4px solid var(--primary);
     padding-left: 14px;
   }
 
@@ -661,7 +669,7 @@
     min-width: 0;
     border-bottom: 1px solid var(--line);
     padding: 13px 8px;
-    background: rgba(255, 253, 248, 0.72);
+    background: rgba(251, 250, 246, 0.78);
     font-size: 0.95rem;
     overflow-wrap: anywhere;
     text-align: center;
@@ -747,7 +755,7 @@
   }
 
   .admin-table tr {
-    border: 1px solid rgba(217, 200, 173, 0.85);
+    border: 1px solid rgba(205, 211, 200, 0.9);
     border-radius: 8px;
     background: #fff;
     overflow: hidden;
@@ -762,7 +770,7 @@
     grid-template-columns: minmax(86px, 0.38fr) minmax(0, 1fr);
     gap: 12px;
     align-items: start;
-    border-bottom: 1px solid rgba(217, 200, 173, 0.45);
+    border-bottom: 1px solid rgba(205, 211, 200, 0.56);
     padding: 11px 12px;
   }
 

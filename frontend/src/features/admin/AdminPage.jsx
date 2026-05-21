@@ -21,11 +21,6 @@ import './admin.css'
 
 const inquiryStatuses = ['OPEN', 'REPLIED', 'CLOSED']
 const blockStatuses = ['ACTIVE', 'RELEASED']
-const dinnerLabels = {
-  chicken: 'Chicken khana',
-  veg: 'Veg khana',
-}
-
 const emptyBlock = {
   roomTypeId: 'budget-single',
   checkIn: dateInput(new Date()),
@@ -48,6 +43,7 @@ function AdminPage() {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [now, setNow] = useState(() => Date.now())
   const inventoryStay = useMemo(() => ({
     checkIn: dateInput(new Date()),
     checkOut: dateInput(addDays(new Date(), 1)),
@@ -113,6 +109,11 @@ function AdminPage() {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [activeInventoryStay, loadAdminData, loadInventory, token])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60 * 1000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   async function handleLogin(event) {
     event.preventDefault()
@@ -258,10 +259,10 @@ function AdminPage() {
       {message && <p className="admin-success">{message}</p>}
       {error && <p className="admin-error">{error}</p>}
 
-      {tab === 'overview' && <Overview analytics={analytics} bookings={onlineBookings} blocks={blocks} loading={loading} />}
+      {tab === 'overview' && <Overview analytics={analytics} bookings={onlineBookings} blocks={blocks} loading={loading} now={now} />}
       {tab === 'bookings' && (
         <section className="admin-wide">
-          <BookingsTable bookings={onlineBookings} onStatusChange={updateBookingStatus} />
+          <BookingsTable bookings={onlineBookings} now={now} onStatusChange={updateBookingStatus} />
         </section>
       )}
 
@@ -308,7 +309,7 @@ function AdminPage() {
   )
 }
 
-function Overview({ analytics, bookings, blocks, loading }) {
+function Overview({ analytics, bookings, blocks, loading, now }) {
   if (!analytics) {
     return <section className="admin-panel">{loading ? 'Loading analytics...' : 'No analytics yet.'}</section>
   }
@@ -330,8 +331,6 @@ function Overview({ analytics, bookings, blocks, loading }) {
         <Metric label="Views 30 days" value={summary.last30Views} />
         <Metric label="Booking conversion" value={`${summary.bookingConversionRate}%`} />
         <Metric label="Cancellation rate" value={`${summary.cancellationRate}%`} tone={summary.cancellationRate > 20 ? 'warn' : undefined} />
-        <Metric label="Food attach" value={`${summary.foodAttachRate}%`} />
-        <Metric label="Airport attach" value={`${summary.airportAttachRate}%`} />
       </div>
 
       <div className="admin-grid">
@@ -359,7 +358,7 @@ function Overview({ analytics, bookings, blocks, loading }) {
       </div>
 
       <div className="admin-grid">
-        <BookingsTable bookings={bookings.slice(0, 8)} compact />
+        <BookingsTable bookings={bookings.slice(0, 8)} compact now={now} />
         <BlocksTable blocks={blocks.slice(0, 8)} compact />
       </div>
     </section>
@@ -369,7 +368,7 @@ function Overview({ analytics, bookings, blocks, loading }) {
 function RoomStockPanel({ rooms }) {
   return (
     <div className="admin-panel">
-      <PanelTitle title="Room stock" text="Available rooms shown. Holds and confirmed bookings reduce this count." />
+      <PanelTitle title="Room stock" text="Only confirmed bookings and active holds reduce this count. Pending requests wait for admin confirmation." />
       <div className="admin-room-stock">
         {rooms.map((room) => {
           const available = room.live?.availableRooms ?? room.availableRooms ?? room.count
@@ -379,7 +378,7 @@ function RoomStockPanel({ rooms }) {
             <div key={room.id} className={`admin-stock-row ${available === 0 ? 'admin-stock-row-full' : ''}`}>
               <div>
                 <strong>{room.name}</strong>
-                <span>{available > 0 ? `${available} available` : 'All booked'} / {total} total</span>
+                <span>{available > 0 ? `${available} out of ${total} available` : `All booked / ${total} total`}</span>
               </div>
               <div className="admin-stock-meter" aria-hidden="true">
                 <span style={{ width: `${percent}%` }} />
@@ -392,12 +391,12 @@ function RoomStockPanel({ rooms }) {
   )
 }
 
-function BookingsTable({ bookings, compact = false, onStatusChange }) {
+function BookingsTable({ bookings, compact = false, now, onStatusChange }) {
   return (
     <div className="admin-panel admin-table-panel">
       <PanelTitle
         title={compact ? 'Recent online bookings' : 'Online bookings'}
-        text={compact ? 'Latest website bookings and customer cancellations.' : 'Review guest details, food choices and prank cancellations from website bookings.'}
+        text={compact ? 'Latest website booking requests and customer cancellations.' : 'Website bookings wait for admin confirmation. Unconfirmed requests auto-cancel after 4 hours.'}
       />
       <div className="admin-table-wrap">
         <table className="admin-table">
@@ -406,7 +405,6 @@ function BookingsTable({ bookings, compact = false, onStatusChange }) {
               <th>Reference</th>
               <th>Guest</th>
               <th>Stay</th>
-              <th>Food and service</th>
               <th>Total</th>
               <th>Status</th>
               <th>Action</th>
@@ -414,53 +412,70 @@ function BookingsTable({ bookings, compact = false, onStatusChange }) {
           </thead>
           <tbody>
             {bookings.map((booking) => (
-              <tr key={booking.id}>
-                <td data-label="Reference">{booking.reference}</td>
-                <td data-label="Guest">
-                  <strong>{booking.fullName}</strong>
-                  <span>{booking.email}</span>
-                  <span>{booking.phone}</span>
-                </td>
-                <td data-label="Stay">
-                  <strong>{booking.roomType?.name || booking.roomTypeId}</strong>
-                  <span>{booking.checkIn} to {booking.checkOut}</span>
-                  <span>{booking.guests} guest{booking.guests === 1 ? '' : 's'} / {booking.nights} night{booking.nights === 1 ? '' : 's'}</span>
-                </td>
-                <td data-label="Food and service">
-                  <strong>{foodSummary(booking)}</strong>
-                  <span>{airportSummary(booking)}</span>
-                  {booking.foodNote && <span className="admin-note-line">Note: {booking.foodNote}</span>}
-                </td>
-                <td data-label="Total">{formatNpr(booking.grandTotal)}</td>
-                <td data-label="Status">
-                  <StatusBadge status={booking.status} />
-                  {booking.cancelReason && <span className="admin-note-line">{booking.cancelReason}</span>}
-                </td>
-                <td data-label="Action">
-                  {onStatusChange ? (
-                    <div className="admin-booking-actions">
-                      {booking.status !== 'CANCELLED' && (
-                        <button className="admin-small-action admin-danger-action" type="button" onClick={() => onStatusChange(booking, 'CANCELLED')}>
-                          Cancel booking
-                        </button>
-                      )}
-                      {booking.status === 'CANCELLED' && <span className="admin-muted">Cancelled</span>}
-                    </div>
-                  ) : (
-                    <span className="admin-muted">View only</span>
-                  )}
-                </td>
-              </tr>
+              <BookingRow key={booking.id} booking={booking} now={now} onStatusChange={onStatusChange} />
             ))}
             {!bookings.length && (
               <tr>
-                <td data-label="Bookings" colSpan="7">No online bookings yet.</td>
+                <td data-label="Bookings" colSpan="6">No online bookings yet.</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
     </div>
+  )
+}
+
+function BookingRow({ booking, now, onStatusChange }) {
+  const specialRequests = booking.specialRequests || booking.message
+  const expiryText = pendingExpiryText(booking, now)
+  const expirySoon = isPendingExpirySoon(booking, now)
+
+  return (
+    <tr>
+      <td data-label="Reference">{booking.reference}</td>
+      <td data-label="Guest">
+        <strong>{booking.fullName}</strong>
+        <span>{booking.email}</span>
+        <span>{booking.phone}</span>
+        {specialRequests && <span className="admin-note-line">Special requests: {specialRequests}</span>}
+      </td>
+      <td data-label="Stay">
+        <strong>{booking.roomType?.name || booking.roomTypeId}</strong>
+        <span>{booking.checkIn} to {booking.checkOut}</span>
+        <span>{booking.guests} guest{booking.guests === 1 ? '' : 's'} / {booking.nights} night{booking.nights === 1 ? '' : 's'}</span>
+      </td>
+      <td data-label="Total">{formatNpr(booking.grandTotal)}</td>
+      <td data-label="Status">
+        <StatusBadge status={booking.status} />
+        {expiryText && <span className={`admin-note-line admin-expiry-line ${expirySoon ? 'admin-expiry-warning' : ''}`}>{expiryText}</span>}
+        {booking.cancelReason && <span className="admin-note-line">{booking.cancelReason}</span>}
+        {booking.refundDetails && (
+          <span className="admin-note-line">
+            Refund: {booking.refundDetails.refundPercent}% ({formatNpr(booking.refundDetails.refundAmount)})
+          </span>
+        )}
+      </td>
+      <td data-label="Action">
+        {onStatusChange ? (
+          <div className="admin-booking-actions">
+            {booking.status === 'PENDING' && (
+              <button className="admin-small-action" type="button" onClick={() => onStatusChange(booking, 'CONFIRMED')}>
+                Confirm booking
+              </button>
+            )}
+            {booking.status !== 'CANCELLED' && (
+              <button className="admin-small-action admin-danger-action" type="button" onClick={() => onStatusChange(booking, 'CANCELLED')}>
+                Cancel booking
+              </button>
+            )}
+            {booking.status === 'CANCELLED' && <span className="admin-muted">Cancelled</span>}
+          </div>
+        ) : (
+          <span className="admin-muted">View only</span>
+        )}
+      </td>
+    </tr>
   )
 }
 
@@ -605,7 +620,7 @@ function isOnlineBooking(booking) {
 
 function statusText(status) {
   const labels = {
-    PENDING: 'Booked',
+    PENDING: 'Needs confirmation',
     CONFIRMED: 'Hotel confirmed',
     CANCELLED: 'Cancelled',
     COMPLETED: 'Completed',
@@ -614,25 +629,34 @@ function statusText(status) {
   return labels[status] || status
 }
 
-function foodSummary(booking) {
-  if (!booking.dinnerIncluded) return 'Food not requested'
-  return dinnerLabels[booking.dinnerType] || booking.dinnerType || 'Food requested'
-}
-
-function airportSummary(booking) {
-  const services = [
-    booking.airportPickup ? 'Airport pickup' : null,
-    booking.airportDrop ? 'Airport drop' : null,
-  ].filter(Boolean)
-
-  return services.length ? services.join(', ') : 'No airport service'
-}
-
 function stockLabel(liveRoom, fallbackTotal) {
   if (!liveRoom) return `${fallbackTotal} total`
   if (liveRoom.availableRooms < 1) return `all booked (${liveRoom.totalRooms} total)`
   const unavailable = liveRoom.blockedRooms ? `, ${liveRoom.blockedRooms} unavailable` : ''
   return `${liveRoom.availableRooms}/${liveRoom.totalRooms} left${unavailable}`
+}
+
+function pendingExpiryText(booking, now) {
+  if (booking.status !== 'PENDING' || !booking.pendingExpiresAt) return ''
+  if (!Number.isFinite(now)) return ''
+
+  const expiresAt = new Date(booking.pendingExpiresAt)
+  const remainingMs = expiresAt.getTime() - now
+  if (!Number.isFinite(remainingMs)) return ''
+  if (remainingMs <= 0) return 'Auto-cancel due now'
+
+  const hours = Math.floor(remainingMs / 3600000)
+  const minutes = Math.ceil((remainingMs % 3600000) / 60000)
+  if (hours > 0) return `Auto-cancels in ${hours}h ${minutes}m`
+  return `Auto-cancels in ${minutes}m`
+}
+
+function isPendingExpirySoon(booking, now) {
+  if (booking.status !== 'PENDING' || !booking.pendingExpiresAt) return false
+  if (!Number.isFinite(now)) return false
+
+  const remainingMs = new Date(booking.pendingExpiresAt).getTime() - now
+  return Number.isFinite(remainingMs) && remainingMs <= 60 * 60 * 1000
 }
 
 function addDays(date, days) {

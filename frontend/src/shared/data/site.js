@@ -3,7 +3,7 @@ export const siteInfo = {
   shortName: 'Kamalamai Guest House',
   location: 'Near New Bus Park, Kathmandu',
   phone: '+977 9851211297',
-  phoneNumbers: ['+977 9851211297', '+977 984698009'],
+  phoneNumbers: ['+977 9851211297', '+977 9847698009'],
   whatsappNumber: '+9779764801846',
   email: 'kamalamaiguesthouse@gmail.com',
   address: 'Near New Bus Park, Kathmandu, Nepal',
@@ -13,7 +13,7 @@ export const siteInfo = {
 }
 
 export const nearbyPlaces = [
-  'Nepal biggest bus park within about 300m',
+  'New Bus Park, about 300m away',
   'Thamel area',
   'Swayambhunath',
   'Pashupatinath',
@@ -115,12 +115,12 @@ export const touristPlaces = [
 ]
 
 export const guestServices = [
-  'Every kind of food is available at the hotel',
-  'Food delivery to rooms',
-  'Chicken khana and veg khana dinner add-ons',
-  'Tea, coffee, cold drinks and other drinks available',
-  'Alcohol available for adult guests',
-  'Cigarettes and drinks allowed in rooms',
+  'Clean private rooms with attentive daily upkeep',
+  'Room service for meals and drinks',
+  'Nepali meals and snacks available at the hotel',
+  'Tea, coffee, cold drinks and other beverages',
+  'Alcohol service available for adult guests',
+  'Smoking-permitted rooms available on request',
   'Airport pickup and drop on request',
-  'Free room cleaning',
+  'Free room cleaning during your stay',
 ]

@@ -1,10 +1,17 @@
 const config = require('./config')
+const { BOOKING_CONFIRMATION_WINDOW_HOURS } = require('./constants/domain')
 
 const TELEGRAM_API_BASE = 'https://api.telegram.org'
 
 async function notifyBookingConfirmed(booking, options = {}) {
   return Promise.all([
     sendTelegramMessage(buildBookingTelegramMessage(booking, 'confirmed'), options),
+  ])
+}
+
+async function notifyBookingPaymentPending(booking, options = {}) {
+  return Promise.all([
+    sendTelegramMessage(buildBookingTelegramMessage(booking, 'payment pending'), options),
   ])
 }
 
@@ -46,6 +53,8 @@ async function sendTelegramMessage(text, options = {}) {
 }
 
 function buildBookingTelegramMessage(booking, status) {
+  const specialRequests = booking.specialRequests || booking.message
+
   return [
     `Booking ${status}`,
     `Reference: ${booking.reference}`,
@@ -57,10 +66,11 @@ function buildBookingTelegramMessage(booking, status) {
     `Stay: ${formatDateKey(booking.checkIn)} to ${formatDateKey(booking.checkOut)}`,
     `Nights: ${booking.nights}`,
     `Guests: ${booking.guests}`,
-    `Food: ${foodSummary(booking)}`,
-    `Airport: ${airportSummary(booking)}`,
     `Total: NPR ${booking.grandTotal}`,
+    status === 'payment pending' ? `Action: Await payment, then confirm manually in admin within ${BOOKING_CONFIRMATION_WINDOW_HOURS} hours.` : null,
+    specialRequests ? `Special requests: ${specialRequests}` : null,
     booking.cancelReason ? `Cancel reason: ${booking.cancelReason}` : null,
+    booking.refundDetails ? `Refund: ${booking.refundDetails.refundPercent}% (NPR ${booking.refundDetails.refundAmount})` : null,
   ].filter(Boolean).join('\n')
 }
 
@@ -72,20 +82,6 @@ function buildInquiryTelegramMessage(inquiry) {
     `Phone: ${inquiry.phone}`,
     `Message: ${inquiry.message}`,
   ].join('\n')
-}
-
-function foodSummary(booking) {
-  if (!booking.dinnerIncluded) return 'Not requested'
-  const labels = { chicken: 'Chicken khana', veg: 'Veg khana' }
-  return labels[booking.dinnerType] || booking.dinnerType || 'Food requested'
-}
-
-function airportSummary(booking) {
-  const services = [
-    booking.airportPickup ? 'Airport pickup' : null,
-    booking.airportDrop ? 'Airport drop' : null,
-  ].filter(Boolean)
-  return services.length ? services.join(', ') : 'Not requested'
 }
 
 function formatDateKey(value) {
@@ -102,6 +98,7 @@ module.exports = {
   buildInquiryTelegramMessage,
   notifyBookingCancelled,
   notifyBookingConfirmed,
+  notifyBookingPaymentPending,
   notifyInquiryReceived,
   sendTelegramMessage,
 }

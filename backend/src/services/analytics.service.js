@@ -22,8 +22,6 @@ async function getAnalytics() {
     last30Views,
     revenue,
     activeRevenue,
-    foodBookings,
-    airportBookings,
     activeBlocks,
     currentAvailability,
     bookingsByRoom,
@@ -42,8 +40,6 @@ async function getAnalytics() {
     prisma.viewEvent.count({ where: { createdAt: { gte: last30 } } }),
     prisma.booking.aggregate({ where: { status: { not: 'CANCELLED' } }, _sum: { grandTotal: true } }),
     prisma.booking.aggregate({ where: { status: { in: ACTIVE_BOOKING_STATUSES } }, _sum: { grandTotal: true } }),
-    prisma.booking.count({ where: { dinnerIncluded: true, createdAt: { gte: last30 } } }),
-    prisma.booking.count({ where: { OR: [{ airportPickup: true }, { airportDrop: true }], createdAt: { gte: last30 } } }),
     prisma.roomBlock.count({ where: { status: 'ACTIVE' } }),
     getAvailability(today, tomorrow),
     prisma.booking.groupBy({
@@ -81,7 +77,6 @@ async function getAnalytics() {
   const blockedTonight = currentAvailability.rooms.reduce((total, room) => total + room.blockedRooms, 0)
   const availableTonight = currentAvailability.rooms.reduce((total, room) => total + room.availableRooms, 0)
   const allBookedRoomTypes = currentAvailability.rooms.filter((room) => room.availableRooms === 0).length
-  const last30BookingCount = bookingsByRoom.reduce((total, item) => total + item._count._all, 0)
 
   return {
     summary: {
@@ -104,8 +99,6 @@ async function getAnalytics() {
       cancellationRate: totalBookings ? Math.round((cancelledBookings / totalBookings) * 100) : 0,
       inquiryRate: totalViews ? Math.round((totalInquiries / totalViews) * 100) : 0,
       bookingConversionRate: totalViews ? Math.round((totalBookings / totalViews) * 100) : 0,
-      foodAttachRate: last30BookingCount ? Math.round((foodBookings / last30BookingCount) * 100) : 0,
-      airportAttachRate: last30BookingCount ? Math.round((airportBookings / last30BookingCount) * 100) : 0,
     },
     rooms: currentAvailability.rooms,
     bookingsByRoom,

@@ -1,72 +1,72 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
+  ArrowRight,
   BedDouble,
   Bus,
+  CalendarCheck,
+  CalendarX,
+  Car,
   Check,
-  ChevronLeft,
-  ChevronRight,
+  Clock,
   Coffee,
+  Landmark,
   MapPin,
   Menu,
   MessageCircle,
   Plane,
+  QrCode,
   Send,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
   Utensils,
+  Wifi,
   Wine,
   X,
 } from 'lucide-react'
 import logo from '../../assets/kamalamai-logo.png'
-import buildingImage from '../../assets/20260510_180322.jpg'
+import buildingFrontImage from '../../assets/WhatsApp Image 2026-05-21 at 5.20.13 PM.jpeg'
 import counterImage from '../../assets/20260510_180341.jpg'
 import inquiryImage from '../../assets/20260510_191136.jpg'
+import siddharthaBankQr from '../../assets/qr_busines/WhatsApp Image 2026-05-19 at 5.53.28 PM.jpeg'
+import businessQr from '../../assets/qr_busines/WhatsApp Image 2026-05-19 at 5.53.29 PM.jpeg'
 import Footer from '../../shared/components/Footer'
 import { roomTypes, sharedRoomFacilities, totalRoomCount } from '../../shared/data/rooms'
-import { guestServices, nearbyPlaces, siteInfo, touristPlaces } from '../../shared/data/site'
+import { guestServices, nearbyPlaces, siteInfo } from '../../shared/data/site'
 import { cancelGuestBooking, createBooking, createInquiry, getRooms, trackView } from '../../shared/utils/api'
-import { bookingTotal, formatNpr, nightsBetween } from '../../shared/utils/pricing'
+import { formatNpr, nightsBetween } from '../../shared/utils/pricing'
 import {
   addDays,
-  addMonths,
-  adToBs,
   bsToAd,
-  bsMonths,
   compareDates,
-  formatAdDate,
-  formatBsDate,
   formatBsInput,
   formatDateInput,
-  getAdCalendarCells,
-  getBsCalendarCells,
-  moveBsMonth,
   parseBsInput,
   parseDateInput,
-  sameDate,
-  startOfMonth,
   startOfToday,
-  toNepaliNumber,
-  weekLabels,
 } from './dateUtils'
 
 const pages = [
   { id: 'home', label: 'Home' },
   { id: 'booking', label: 'Rooms & Booking' },
+  { id: 'cancel', label: 'Cancel Booking' },
   { id: 'services', label: 'Services' },
-  { id: 'location', label: 'Location' },
+  { id: 'payment', label: 'Payment' },
   { id: 'inquiry', label: 'Inquiry' },
 ]
 
 const pageIds = new Set(pages.map((page) => page.id))
 
-const dinnerChoices = {
-  chicken: { label: 'Chicken khana', price: 350 },
-  veg: { label: 'Veg khana', price: 250 },
+const paymentBankDetails = {
+  bankName: 'Siddhartha Bank',
+  accountNumber: '55509644990',
+  accountOwner: 'Punya Pratap Budhathoki',
 }
 
-const airportPrices = {
-  pickup: 800,
-  drop: 800,
-}
+const termsPdfHref = '/terms-and-conditions.pdf'
+const checkInTimeText = '12:00 PM Nepal time'
+const checkOutTimeText = '12:00 PM Nepal time'
 
 const fadeUp = {
   hidden: { opacity: 0, y: 18 },
@@ -76,22 +76,14 @@ const fadeUp = {
 function HomePage() {
   const [page, setPage] = useState(getPageFromHash)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [selectedRoomId, setSelectedRoomId] = useState('budget-single')
+  const [bookingCart, setBookingCart] = useState([])
   const [roomAvailability, setRoomAvailability] = useState({})
   const [availabilityError, setAvailabilityError] = useState('')
-  const [guests, setGuests] = useState(1)
   const [dateMode, setDateMode] = useState('AD')
-  const [activeDate, setActiveDate] = useState('checkIn')
   const [checkIn, setCheckIn] = useState(() => startOfToday())
   const [checkOut, setCheckOut] = useState(() => addDays(startOfToday(), 1))
-  const [adCursor, setAdCursor] = useState(() => startOfMonth(startOfToday()))
-  const [bsCursor, setBsCursor] = useState(() => adToBs(startOfToday()) ?? { year: 2083, month: 2, day: 1 })
-  const [dinnerIncluded, setDinnerIncluded] = useState(false)
-  const [dinnerType, setDinnerType] = useState('chicken')
-  const [foodNote, setFoodNote] = useState('')
-  const [airportPickup, setAirportPickup] = useState(false)
-  const [airportDrop, setAirportDrop] = useState(false)
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '' })
+  const [form, setForm] = useState({ fullName: '', email: '', phone: '', specialRequests: '' })
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [inquiryForm, setInquiryForm] = useState({ fullName: '', email: '', phone: '', message: '' })
   const [errors, setErrors] = useState({})
   const [inquiryErrors, setInquiryErrors] = useState({})
@@ -99,53 +91,68 @@ function HomePage() {
   const [preparedInquiry, setPreparedInquiry] = useState(null)
   const [bookingSaving, setBookingSaving] = useState(false)
   const [inquirySaving, setInquirySaving] = useState(false)
-  const [cancelForm, setCancelForm] = useState({ fullName: '', email: '', phone: '', cancelReason: '' })
+  const [cancelForm, setCancelForm] = useState({ fullName: '', email: '', phone: '', roomTypeId: '', cancelReason: '' })
   const [cancelErrors, setCancelErrors] = useState({})
   const [cancelResult, setCancelResult] = useState(null)
 
-  const selectedRoomBase = useMemo(
-    () => roomTypes.find((room) => room.id === selectedRoomId) ?? roomTypes[0],
-    [selectedRoomId],
-  )
-  const selectedRoomAvailability = roomAvailability[selectedRoomId]
-  const selectedRoom = useMemo(
-    () => ({
-      ...selectedRoomBase,
-      count: selectedRoomAvailability?.totalRooms ?? selectedRoomBase.count,
-      price: selectedRoomAvailability?.price ?? selectedRoomBase.price,
-      minGuests: selectedRoomAvailability?.minGuests ?? selectedRoomBase.minGuests ?? 1,
-      capacity: selectedRoomAvailability?.capacity ?? selectedRoomBase.capacity,
-      capacityText: selectedRoomAvailability?.capacityText ?? selectedRoomBase.capacityText,
-      bedText: selectedRoomAvailability?.bedText ?? selectedRoomBase.bedText,
-    }),
-    [selectedRoomBase, selectedRoomAvailability],
-  )
   const nights = nightsBetween(checkIn, checkOut)
-  const dinner = dinnerChoices[dinnerType]
-  const totals = bookingTotal({
-    room: selectedRoom,
-    guests: Number(guests),
-    nights,
-    dinner: { included: dinnerIncluded, price: dinner.price },
-    airport: { pickup: airportPickup, drop: airportDrop, pickupPrice: airportPrices.pickup, dropPrice: airportPrices.drop },
-  })
+  const cartItems = useMemo(
+    () => bookingCart
+      .map((item) => buildCartItem(item, roomAvailability[item.roomTypeId]))
+      .filter(Boolean),
+    [bookingCart, roomAvailability],
+  )
+  const totals = useMemo(() => bookingCartTotal(cartItems, nights), [cartItems, nights])
   const genericWhatsAppHref = makeWhatsAppHref(
-    `Hello ${siteInfo.shortName}, I want to ask about room availability.`,
+    `Hello ${siteInfo.shortName}, I would like to ask about room availability.`,
   )
 
   useEffect(() => {
-    setGuests((current) => clamp(Number(current), selectedRoom.minGuests, selectedRoom.capacity))
-  }, [selectedRoom.minGuests, selectedRoom.capacity])
+    setBookingCart((current) => current
+      .map((item) => {
+        const cartItem = buildCartItem(item, roomAvailability[item.roomTypeId])
+        if (!cartItem) return null
+        return {
+          ...item,
+          guests: clamp(Number(item.guests), cartItem.minGuests, cartItem.capacity),
+          quantity: clamp(Number(item.quantity), 1, Math.max(cartItem.availableRooms, 1)),
+        }
+      })
+      .filter(Boolean))
+  }, [roomAvailability])
 
   useEffect(() => {
-    const handleHashChange = () => {
-      setPage(getPageFromHash())
-      setMobileOpen(false)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+    const canManageScroll = 'scrollRestoration' in window.history
+    const previousScrollRestoration = canManageScroll ? window.history.scrollRestoration : null
+    if (canManageScroll) window.history.scrollRestoration = 'manual'
+
+    const scrollToTop = (behavior) => {
+      window.setTimeout(() => window.scrollTo({ top: 0, behavior }), 0)
     }
 
-    window.addEventListener('hashchange', handleHashChange)
-    return () => window.removeEventListener('hashchange', handleHashChange)
+    const handleHashChange = (behavior = 'smooth') => {
+      const hash = window.location.hash.replace('#', '')
+      if (hash === 'home-location' || hash === 'location') {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#home`)
+        setPage('home')
+        setMobileOpen(false)
+        scrollToTop(behavior)
+        return
+      }
+
+      setPage(getPageFromHash())
+      setMobileOpen(false)
+      scrollToTop(behavior)
+    }
+
+    const onHashChange = () => handleHashChange('smooth')
+
+    window.addEventListener('hashchange', onHashChange)
+    handleHashChange('auto')
+    return () => {
+      window.removeEventListener('hashchange', onHashChange)
+      if (canManageScroll) window.history.scrollRestoration = previousScrollRestoration
+    }
   }, [])
 
   useEffect(() => {
@@ -217,38 +224,73 @@ function HomePage() {
     setCancelErrors((current) => ({ ...current, [key]: undefined, submit: undefined }))
   }
 
-  function selectDate(date) {
+  function updateTermsAccepted(value) {
+    setAcceptedTerms(value)
     setPreparedBooking(null)
-    setErrors((current) => ({ ...current, date: undefined }))
-
-    if (activeDate === 'checkIn') {
-      const nextCheckOut = compareDates(date, checkOut) >= 0 ? addDays(date, 1) : checkOut
-      setCheckIn(date)
-      setCheckOut(nextCheckOut)
-      setActiveDate('checkOut')
-      focusCalendar(nextCheckOut)
-      return
-    }
-
-    if (compareDates(date, checkIn) <= 0) {
-      const nextCheckOut = addDays(date, 1)
-      setCheckIn(date)
-      setCheckOut(nextCheckOut)
-      setActiveDate('checkOut')
-      focusCalendar(nextCheckOut)
-      return
-    }
-
-    if (compareDates(date, checkIn) > 0) {
-      setCheckOut(date)
-      focusCalendar(date)
-    }
+    setErrors((current) => ({ ...current, terms: undefined }))
   }
 
-  function changeActiveDate(nextActiveDate) {
-    setActiveDate(nextActiveDate)
-    // Do NOT call focusCalendar here — it would reset the calendar view
-    // back to the selected date month, preventing free navigation.
+  function setCartRoomQuantity(roomTypeId, quantity) {
+    setPreparedBooking(null)
+    setErrors((current) => ({ ...current, cart: undefined, room: undefined }))
+    const nextQuantity = Number(quantity)
+
+    setBookingCart((current) => {
+      const room = roomTypes.find((item) => item.id === roomTypeId)
+      if (!room) return current
+
+      const availability = roomAvailability[roomTypeId]
+      const availableRooms = availability?.availableRooms ?? room.count
+      const existing = current.find((item) => item.roomTypeId === roomTypeId)
+      if (!Number.isFinite(nextQuantity) || nextQuantity < 1) {
+        return current.filter((item) => item.roomTypeId !== roomTypeId)
+      }
+
+      if (existing) {
+        return current.map((item) => (
+          item.roomTypeId === roomTypeId
+            ? { ...item, quantity: clamp(nextQuantity, 1, Math.max(availableRooms, 1)) }
+            : item
+        ))
+      }
+
+      return [
+        ...current,
+        {
+          roomTypeId,
+          quantity: clamp(nextQuantity, 1, Math.max(availableRooms, 1)),
+          guests: room.minGuests ?? 1,
+        },
+      ]
+    })
+  }
+
+  function updateCartQuantity(roomTypeId, quantity) {
+    setPreparedBooking(null)
+    setErrors((current) => ({ ...current, cart: undefined, room: undefined }))
+    setBookingCart((current) => current.map((item) => {
+      if (item.roomTypeId !== roomTypeId) return item
+      const cartItem = buildCartItem(item, roomAvailability[roomTypeId])
+      const maxQuantity = Math.max(cartItem?.availableRooms ?? 1, 1)
+      return { ...item, quantity: clamp(Number(quantity), 1, maxQuantity) }
+    }))
+  }
+
+  function updateCartGuests(roomTypeId, guestsPerRoom) {
+    setPreparedBooking(null)
+    setErrors((current) => ({ ...current, cart: undefined, room: undefined }))
+    setBookingCart((current) => current.map((item) => {
+      if (item.roomTypeId !== roomTypeId) return item
+      const cartItem = buildCartItem(item, roomAvailability[roomTypeId])
+      if (!cartItem) return item
+      return { ...item, guests: clamp(Number(guestsPerRoom), cartItem.minGuests, cartItem.capacity) }
+    }))
+  }
+
+  function removeCartItem(roomTypeId) {
+    setPreparedBooking(null)
+    setErrors((current) => ({ ...current, cart: undefined, room: undefined }))
+    setBookingCart((current) => current.filter((item) => item.roomTypeId !== roomTypeId))
   }
 
   function handleCheckInChange(date) {
@@ -256,56 +298,36 @@ function HomePage() {
     setErrors((current) => ({ ...current, date: undefined }))
     setCheckIn(date)
     if (compareDates(date, checkOut) >= 0) setCheckOut(addDays(date, 1))
-    setActiveDate('checkOut')
-    focusCalendar(date)
   }
 
   function handleCheckOutChange(date) {
     setPreparedBooking(null)
     setErrors((current) => ({ ...current, date: undefined }))
-    if (compareDates(date, checkIn) > 0) {
-      setCheckOut(date)
-      focusCalendar(date)
-    }
-  }
-
-  function changeDateMode(nextMode) {
-    setDateMode(nextMode)
-    focusCalendar(activeDate === 'checkIn' ? checkIn : checkOut, nextMode)
-  }
-
-  function focusCalendar(date, mode = dateMode) {
-    if (mode === 'AD') {
-      setAdCursor(startOfMonth(date))
-      return
-    }
-
-    const bsDate = adToBs(date)
-    if (bsDate) setBsCursor(bsDate)
-  }
-
-  function moveCalendar(direction) {
-    if (dateMode === 'AD') {
-      setAdCursor((current) => addMonths(current, direction))
-      return
-    }
-
-    setBsCursor((current) => moveBsMonth(current, direction))
+    if (compareDates(date, checkIn) > 0) setCheckOut(date)
   }
 
   function validateBooking() {
     const nextErrors = {}
     const cleanPhone = form.phone.replace(/\D/g, '')
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
-    const availability = roomAvailability[selectedRoom.id]
 
     if (!form.fullName.trim()) nextErrors.fullName = 'Full name is required.'
     if (!emailOk) nextErrors.email = 'Enter a valid email address.'
     if (cleanPhone.length < 7 || cleanPhone.length > 15) nextErrors.phone = 'Enter a valid phone number.'
-    if (Number(guests) < selectedRoom.minGuests || Number(guests) > selectedRoom.capacity) nextErrors.room = `${selectedRoom.name} accepts ${guestRangeText(selectedRoom)}.`
-    if (availability && availability.availableRooms < 1) nextErrors.room = `${selectedRoom.name} is fully booked for these dates.`
+    if (cartItems.length < 1) nextErrors.cart = 'Add at least one room to the booking.'
+    for (const item of cartItems) {
+      if (item.quantity > item.availableRooms) {
+        nextErrors.cart = `${item.name} has only ${item.availableRooms} room${item.availableRooms === 1 ? '' : 's'} available for these dates.`
+        break
+      }
+      if (item.guests < item.minGuests || item.guests > item.capacity) {
+        nextErrors.cart = `${item.name} accepts ${guestRangeText(item)} per room.`
+        break
+      }
+    }
     if (compareDates(checkIn, startOfToday()) < 0) nextErrors.date = 'Check-in date cannot be in the past.'
     if (compareDates(checkOut, checkIn) <= 0) nextErrors.date = 'Check-out must be after check-in.'
+    if (!acceptedTerms) nextErrors.terms = 'Please accept the terms and conditions before booking.'
 
     setErrors(nextErrors)
     return Object.keys(nextErrors).length === 0
@@ -328,19 +350,23 @@ function HomePage() {
         fullName: form.fullName,
         email: form.email,
         phone: form.phone,
-        roomTypeId: selectedRoom.id,
-        guests,
+        items: cartItems.map((item) => ({
+          roomTypeId: item.roomTypeId,
+          quantity: item.quantity,
+          guests: item.guests,
+        })),
         checkIn: formatDateInput(checkIn),
         checkOut: formatDateInput(checkOut),
-        dinnerIncluded,
-        dinnerType,
-        foodNote,
-        airportPickup,
-        airportDrop,
+        specialRequests: form.specialRequests,
       })
 
-      setPreparedBooking({ reference: response.booking.reference, booking: response.booking })
-      setCancelForm((current) => ({ ...current, fullName: form.fullName, email: form.email, phone: form.phone }))
+      const bookings = response.bookings || (response.booking ? [response.booking] : [])
+      setPreparedBooking({
+        reference: bookings.map((booking) => booking.reference).join(', '),
+        bookings,
+        booking: bookings[0],
+      })
+      setCancelForm((current) => ({ ...current, fullName: form.fullName, email: form.email, phone: form.phone, roomTypeId: cartItems[0]?.roomTypeId ?? current.roomTypeId }))
       await refreshAvailability()
     } catch (error) {
       setErrors((current) => ({ ...current, submit: error.message }))
@@ -353,23 +379,15 @@ function HomePage() {
     const today = startOfToday()
     const tomorrow = addDays(today, 1)
 
-    setSelectedRoomId('budget-single')
-    setGuests(1)
+    setBookingCart([])
     setDateMode('AD')
-    setActiveDate('checkIn')
     setCheckIn(today)
     setCheckOut(tomorrow)
-    setAdCursor(startOfMonth(today))
-    setBsCursor(adToBs(today) ?? { year: 2083, month: 2, day: 1 })
-    setDinnerIncluded(false)
-    setDinnerType('chicken')
-    setFoodNote('')
-    setAirportPickup(false)
-    setAirportDrop(false)
-    setForm({ fullName: '', email: '', phone: '' })
+    setForm({ fullName: '', email: '', phone: '', specialRequests: '' })
+    setAcceptedTerms(false)
     setErrors({})
     setPreparedBooking(null)
-    setCancelForm({ fullName: '', email: '', phone: '', cancelReason: '' })
+    setCancelForm({ fullName: '', email: '', phone: '', roomTypeId: '', cancelReason: '' })
     setCancelErrors({})
     setCancelResult(null)
   }
@@ -383,6 +401,7 @@ function HomePage() {
     if (!cancelForm.fullName.trim()) nextErrors.fullName = 'Full name is required.'
     if (!emailOk) nextErrors.email = 'Enter the booking email address.'
     if (cleanPhone.length < 7 || cleanPhone.length > 15) nextErrors.phone = 'Enter the booking phone number.'
+    if (!cancelForm.roomTypeId) nextErrors.roomTypeId = 'Select the booked room type.'
 
     setCancelErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
@@ -395,6 +414,7 @@ function HomePage() {
         fullName: cancelForm.fullName,
         email: cancelForm.email,
         phone: cancelForm.phone,
+        roomTypeId: cancelForm.roomTypeId,
         cancelReason: cancelForm.cancelReason,
       })
       setCancelResult(response.booking)
@@ -446,7 +466,7 @@ function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7efe2] text-[#241f1a] selection:bg-[#7a1f2b] selection:text-white">
+    <div className="min-h-screen bg-[#eef0eb] text-[#20251f] selection:bg-[#405f46] selection:text-white">
       <Header
         currentPage={page}
         mobileOpen={mobileOpen}
@@ -458,78 +478,45 @@ function HomePage() {
         {page === 'home' && <HomeLanding onNavigate={navigate} />}
         {page === 'booking' && (
           <BookingPage
-            activeDate={activeDate}
-            adCursor={adCursor}
-            airportPickup={airportPickup}
-            airportDrop={airportDrop}
-            bsCursor={bsCursor}
             checkIn={checkIn}
             checkOut={checkOut}
             dateMode={dateMode}
-            dinnerIncluded={dinnerIncluded}
-            dinnerType={dinnerType}
             errors={errors}
             form={form}
-            guests={guests}
+            cartItems={cartItems}
+            termsAccepted={acceptedTerms}
             availabilityError={availabilityError}
             bookingSaving={bookingSaving}
-            cancelErrors={cancelErrors}
-            cancelForm={cancelForm}
-            cancelResult={cancelResult}
             nights={nights}
-            onActiveDateChange={changeActiveDate}
-            onCalendarMove={moveCalendar}
             onCancel={resetBooking}
-            onCancelBookingSubmit={handleCancelSubmit}
-            onCancelFormChange={updateCancelForm}
-            onDateModeChange={changeDateMode}
-            onDateSelect={selectDate}
+            onDateModeChange={setDateMode}
             onCheckInChange={handleCheckInChange}
             onCheckOutChange={handleCheckOutChange}
-            onDinnerIncludedChange={(value) => {
-              setDinnerIncluded(value)
-              setPreparedBooking(null)
-            }}
-            onDinnerTypeChange={(value) => {
-              setDinnerType(value)
-              setPreparedBooking(null)
-            }}
-            onFoodNoteChange={(value) => {
-              setFoodNote(value)
-              setPreparedBooking(null)
-            }}
+            onCartGuestsChange={updateCartGuests}
+            onCartQuantityChange={updateCartQuantity}
+            onCartRemove={removeCartItem}
+            onRoomQuantitySelect={setCartRoomQuantity}
             onFormChange={updateForm}
-            onGuestsChange={(value) => {
-              setGuests(Number(value))
-              setPreparedBooking(null)
-              setErrors((current) => ({ ...current, room: undefined }))
-            }}
-            onPickupChange={(value) => {
-              setAirportPickup(value)
-              setPreparedBooking(null)
-            }}
-            onDropChange={(value) => {
-              setAirportDrop(value)
-              setPreparedBooking(null)
-            }}
-            onRoomChange={(value) => {
-              const nextRoom = roomTypes.find((room) => room.id === value) ?? roomTypes[0]
-              setSelectedRoomId(value)
-              setGuests((current) => clamp(Number(current), nextRoom.minGuests ?? 1, nextRoom.capacity))
-              setPreparedBooking(null)
-              setErrors((current) => ({ ...current, room: undefined }))
-            }}
+            onTermsAcceptedChange={updateTermsAccepted}
+            onNavigate={navigate}
             onSubmit={handleBookingSubmit}
             preparedBooking={preparedBooking}
             roomAvailability={roomAvailability}
-            selectedRoom={selectedRoom}
-            selectedRoomId={selectedRoomId}
-            foodNote={foodNote}
             totals={totals}
           />
         )}
+        {page === 'cancel' && (
+          <CancelBookingPage
+            errors={cancelErrors}
+            form={cancelForm}
+            onChange={updateCancelForm}
+            onSubmit={handleCancelSubmit}
+            result={cancelResult}
+            saving={bookingSaving}
+          />
+        )}
         {page === 'services' && <ServicesPage onNavigate={navigate} />}
-        {page === 'location' && <LocationPage />}
+        {page === 'payment' && <PaymentPage />}
         {page === 'inquiry' && (
           <InquiryPage
             errors={inquiryErrors}
@@ -546,7 +533,7 @@ function HomePage() {
       <Footer />
 
       <a
-        className="fixed bottom-5 right-5 z-50 inline-grid h-14 w-14 place-items-center rounded-full bg-[#176f46] text-white shadow-lg transition hover:-translate-y-1 focus:outline-none focus:ring-2 focus:ring-[#176f46] focus:ring-offset-2 focus:ring-offset-[#f7efe2]"
+        className="fixed bottom-5 right-5 z-50 inline-grid h-14 w-14 place-items-center rounded-full bg-[#2f684d] text-white shadow-lg transition hover:-translate-y-1 focus:outline-none focus:ring-2 focus:ring-[#2f684d] focus:ring-offset-2 focus:ring-offset-[#eef0eb]"
         href={genericWhatsAppHref}
         target="_blank"
         rel="noreferrer"
@@ -560,19 +547,19 @@ function HomePage() {
 
 function Header({ currentPage, mobileOpen, onMenuToggle, onNavigate }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-[#d9c8ad] bg-[#f7efe2]/96 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-[#cdd3c8] bg-[#eef0eb]/96 backdrop-blur">
       <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <button className="flex items-center gap-3 text-left" type="button" onClick={() => onNavigate('home')}>
           <img className="h-11 w-11 rounded bg-white object-cover" src={logo} alt="Kamalamai Guest House logo" />
-          <span className="hidden text-base font-bold text-[#7a1f2b] sm:block">{siteInfo.shortName}</span>
+          <span className="hidden text-base font-bold text-[#405f46] sm:block">{siteInfo.shortName}</span>
         </button>
 
-        <div className="hidden items-center gap-1 text-sm font-semibold text-[#4f4438] lg:flex">
+        <div className="hidden items-center gap-1 text-sm font-semibold text-[#556052] lg:flex">
           {pages.map((item) => (
             <button
               key={item.id}
               className={`rounded-md px-3 py-2 transition ${
-                currentPage === item.id ? 'bg-[#7a1f2b] text-white' : 'hover:bg-white hover:text-[#7a1f2b]'
+                currentPage === item.id ? 'bg-[#405f46] text-white' : 'hover:bg-white hover:text-[#405f46]'
               }`}
               type="button"
               onClick={() => onNavigate(item.id)}
@@ -583,7 +570,7 @@ function Header({ currentPage, mobileOpen, onMenuToggle, onNavigate }) {
         </div>
 
         <button
-          className="inline-grid h-11 w-11 place-items-center rounded-md border border-[#d9c8ad] text-[#7a1f2b] lg:hidden"
+          className="inline-grid h-11 w-11 place-items-center rounded-md border border-[#cdd3c8] text-[#405f46] lg:hidden"
           type="button"
           aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
           onClick={onMenuToggle}
@@ -593,13 +580,13 @@ function Header({ currentPage, mobileOpen, onMenuToggle, onNavigate }) {
       </nav>
 
       {mobileOpen && (
-        <div className="border-t border-[#d9c8ad] bg-[#f7efe2] px-4 py-4 lg:hidden">
+        <div className="border-t border-[#cdd3c8] bg-[#eef0eb] px-4 py-4 lg:hidden">
           <div className="grid gap-2">
             {pages.map((item) => (
               <button
                 key={item.id}
                 className={`rounded-md px-3 py-3 text-left font-semibold ${
-                  currentPage === item.id ? 'bg-[#7a1f2b] text-white' : 'text-[#4f4438] hover:bg-white'
+                  currentPage === item.id ? 'bg-[#405f46] text-white' : 'text-[#556052] hover:bg-white'
                 }`}
                 type="button"
                 onClick={() => onNavigate(item.id)}
@@ -615,59 +602,266 @@ function Header({ currentPage, mobileOpen, onMenuToggle, onNavigate }) {
 }
 
 function HomeLanding({ onNavigate }) {
+  const heroRoom = roomTypes[1] ?? roomTypes[0]
+  const featureRoom = roomTypes[2] ?? heroRoom
+
+  function scrollToHomeLocation() {
+    document.getElementById('location-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   return (
     <>
-      <section className="relative min-h-[calc(100svh-4rem)] overflow-hidden bg-[#211d19] text-white">
-        <img className="absolute inset-0 h-full w-full object-cover" src={buildingImage} alt="Kamalamai Guest House building exterior" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#211d19]/92 via-[#211d19]/68 to-[#211d19]/25" />
-        <div className="relative mx-auto flex min-h-[calc(100svh-4rem)] max-w-7xl items-center px-4 py-16 sm:px-6 lg:px-8">
-          <motion.div initial="hidden" animate="visible" variants={fadeUp} transition={{ duration: 0.5 }} className="max-w-2xl">
-            <p className="mb-4 inline-flex rounded bg-[#f7efe2] px-3 py-2 text-sm font-bold text-[#7a1f2b]">{siteInfo.location}</p>
-            <h1 className="font-serif text-5xl leading-none sm:text-6xl lg:text-7xl">{siteInfo.name}</h1>
-            <p className="mt-6 max-w-xl text-xl leading-8 text-white/86">
-              Common budget hotel near New Bus Park with 17 rooms, private toilets, fans, room food service, drinks and free cleaning.
+      <section className="relative min-h-[500px] overflow-hidden bg-[#211812] text-white sm:min-h-[540px]">
+        <img className="absolute inset-0 h-full w-full object-cover object-[58%_center]" src={buildingFrontImage} alt="Kamalamai Guest House building front" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#211812]/88 via-[#211812]/68 to-[#211812]/24" />
+        <div className="relative mx-auto grid min-h-[500px] max-w-7xl items-center px-4 py-10 sm:min-h-[540px] sm:px-6 sm:py-12 lg:px-8">
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            variants={fadeUp}
+            transition={{ duration: 0.55 }}
+            className="max-w-[52rem]"
+          >
+            <p className="inline-flex rounded bg-[#405f46] px-3 py-2 text-sm font-black leading-none text-white">
+              {siteInfo.location}
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <h1 className="mt-4 break-words font-serif text-[2.45rem] leading-[1.04] sm:text-5xl lg:text-6xl">{siteInfo.name}</h1>
+            <p className="mt-4 max-w-3xl text-base leading-7 text-white/88 sm:text-lg sm:leading-8">
+              Clean rooms near New Bus Park with simple booking, easy cancellation support, meals, drinks and a map-ready location for every guest.
+            </p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <button className="light-action" type="button" onClick={() => onNavigate('booking')}>
-                Book a Room
+                <CalendarCheck size={18} aria-hidden="true" />
+                Book now
               </button>
-              <button className="hero-outline-action" type="button" onClick={() => onNavigate('booking')}>
-                View Rooms
+              <button className="hero-outline-action" type="button" onClick={() => onNavigate('cancel')}>
+                <CalendarX size={18} aria-hidden="true" />
+                Cancel booking
+              </button>
+              <button className="hero-outline-action" type="button" onClick={scrollToHomeLocation}>
+                <MapPin size={18} aria-hidden="true" />
+                View map
+              </button>
+              <button className="hero-outline-action" type="button" onClick={() => onNavigate('inquiry')}>
+                <MessageCircle size={18} aria-hidden="true" />
+                Inquiry
               </button>
             </div>
-            <div className="mt-10 grid max-w-xl grid-cols-3 border-y border-white/25 py-4">
+            <div className="mt-7 grid max-w-2xl grid-cols-3 border-y border-white/25 py-3">
               <HeroFact value={String(totalRoomCount)} label="Rooms" />
-              <HeroFact value="2" label="Buildings" />
               <HeroFact value="300m" label="Bus Park" />
+              <HeroFact value="24 hr" label="Guest help" />
             </div>
           </motion.div>
         </div>
       </section>
 
-      <section className="px-4 py-12 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-7xl">
-          <SectionHeading
-            eyebrow="Simple choices"
-            title="Clear rooms, clear food, clear contact"
-            text="The website now has separate pages so guests can move directly to booking, room prices, services, location or inquiry."
-          />
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            <HomeOption icon={BedDouble} title="Rooms from NPR 799" text="Choose a room and book from the same page." onClick={() => onNavigate('booking')} />
-            <HomeOption icon={Utensils} title="Food and drinks" text="Every kind of food is available, with alcohol and other drinks for adult guests." onClick={() => onNavigate('services')} />
-            <HomeOption icon={MessageCircle} title="Inquiry first" text="Guests can ask questions before booking a room." onClick={() => onNavigate('inquiry')} />
-          </div>
+      <section className="bg-[#fbfaf6] px-4 pb-8 pt-8 sm:px-6 sm:pb-10 lg:px-8">
+        <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[1fr_0.96fr] lg:items-center">
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            variants={fadeUp}
+            transition={{ duration: 0.45 }}
+            className="overflow-hidden rounded-md"
+          >
+            <img className="aspect-[4/3] w-full object-cover" src={counterImage} alt="Reception desk at Kamalamai Guest House" />
+          </motion.div>
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            variants={fadeUp}
+            transition={{ duration: 0.45, delay: 0.08 }}
+          >
+            <HomeKicker>About us</HomeKicker>
+            <h2 className="mt-4 max-w-2xl font-serif text-4xl leading-tight text-[#1f1710] sm:text-5xl">
+              Cozy accommodations with practical Kathmandu access
+            </h2>
+            <p className="mt-4 max-w-2xl leading-7 text-[#63564b]">
+              Kamalamai Guest House keeps your stay straightforward: clean private rooms, food and drinks on request, and quick routes to the bus park, Thamel, temples and airport connections.
+            </p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+              <HomeMiniStat value={`NPR ${roomTypes[0]?.price ?? 799}`} label="Starting price" />
+              <HomeMiniStat value={String(totalRoomCount)} label="Total rooms" />
+              <HomeMiniStat value="Near" label="New Bus Park" />
+            </div>
+          </motion.div>
+        </div>
+      </section>
 
-          <div className="mt-10 grid gap-3 border-y border-[#d9c8ad] py-6 sm:grid-cols-2 lg:grid-cols-4">
-            {guestServices.slice(0, 4).map((service) => (
-              <div key={service} className="flex items-start gap-3">
-                <Check className="mt-0.5 text-[#176f46]" size={19} aria-hidden="true" />
-                <span className="font-semibold leading-6 text-[#372f27]">{service}</span>
-              </div>
+      <section className="bg-[#fbfaf6] px-4 pb-8 pt-4 sm:px-6 sm:pb-10 sm:pt-6 lg:px-8">
+        <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[0.88fr_1fr] lg:items-start">
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            variants={fadeUp}
+            transition={{ duration: 0.45 }}
+            className="lg:order-2"
+          >
+            <img className="aspect-[16/9] w-full rounded-md object-cover lg:max-h-[360px]" src={featureRoom.image} alt={`${featureRoom.name} at Kamalamai Guest House`} />
+          </motion.div>
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            variants={fadeUp}
+            transition={{ duration: 0.45, delay: 0.08 }}
+            className="lg:order-1"
+          >
+            <HomeKicker>Our philosophy</HomeKicker>
+            <h2 className="mt-4 max-w-xl font-serif text-4xl leading-tight text-[#1f1710] sm:text-5xl">
+              Simple stays, responsive service and fair pricing
+            </h2>
+            <p className="mt-4 max-w-2xl leading-7 text-[#63564b]">
+              Rooms are arranged for transit guests, families and groups who need comfort without complication. Select your dates, add rooms, and send your request directly from the site.
+            </p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <button className="primary-action" type="button" onClick={() => onNavigate('booking')}>
+                Rooms and booking
+                <ArrowRight size={18} aria-hidden="true" />
+              </button>
+              <button className="secondary-action" type="button" onClick={() => onNavigate('inquiry')}>
+                Ask a question
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      <section className="bg-[#fbfaf6] px-4 pb-14 pt-8 sm:px-6 sm:pb-16 sm:pt-10 lg:px-8">
+        <div className="mx-auto max-w-7xl">
+          <div className="text-center">
+            <HomeKicker align="center">Our values</HomeKicker>
+            <h2 className="mt-4 font-serif text-4xl text-[#1f1710] sm:text-5xl">What guests can expect</h2>
+          </div>
+          <div className="mt-12 grid gap-8 md:grid-cols-3">
+            {homeValues.map((item) => (
+              <HomeValue key={item.title} {...item} />
             ))}
           </div>
         </div>
       </section>
+
+      <section className="bg-[#2d4634] px-3 py-6 text-white sm:px-6 sm:py-9 lg:px-8">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-2 sm:gap-x-8 sm:gap-y-7 md:grid-cols-3 lg:grid-cols-5">
+          {homeAmenities.map((item) => (
+            <HomeAmenity key={item.label} {...item} />
+          ))}
+        </div>
+      </section>
+
+      <section id="location-section" className="scroll-mt-20 bg-[#fbfaf6] px-4 pb-16 sm:px-6 lg:px-8">
+        <div className="mx-auto grid max-w-7xl gap-10 border-t border-[#e2d8ca] pt-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
+          <div>
+            <HomeKicker>Location</HomeKicker>
+            <h2 className="mt-4 font-serif text-4xl leading-tight text-[#1f1710] sm:text-5xl lg:text-6xl">Near New Bus Park</h2>
+            <p className="mt-5 max-w-3xl text-lg leading-8 text-[#5f675d]">
+              Convenient for transit guests, city visitors and travelers who need easy movement around Kathmandu.
+            </p>
+            <div className="mt-8 grid gap-4 text-[#20251f]">
+              {nearbyPlaces.map((place, index) => (
+                <div key={place} className="flex items-center gap-4">
+                  {index === 0 ? <Bus className="shrink-0 text-[#405f46]" size={24} aria-hidden="true" /> : <MapPin className="shrink-0 text-[#405f46]" size={24} aria-hidden="true" />}
+                  <span className="text-lg font-bold leading-7">{place}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <a className="primary-action" href={siteInfo.mapUrl} target="_blank" rel="noreferrer">
+                <MapPin size={18} aria-hidden="true" />
+                Open Google Map
+              </a>
+              <button className="secondary-action" type="button" onClick={() => onNavigate('booking')}>
+                Book now
+              </button>
+            </div>
+          </div>
+          <iframe
+            className="min-h-[340px] w-full rounded-md border border-[#d7c8b5] lg:min-h-[430px]"
+            src={siteInfo.mapEmbedSrc}
+            title="Kamalamai Guest House location map"
+            allowFullScreen
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        </div>
+      </section>
     </>
+  )
+}
+
+const homeValues = [
+  {
+    icon: MessageCircle,
+    title: 'Hospitality',
+    text: 'Helpful check-in, responsive communication and clear guidance during your stay.',
+  },
+  {
+    icon: Bus,
+    title: 'Convenience',
+    text: 'Close to New Bus Park with easy movement around Kathmandu.',
+  },
+  {
+    icon: BedDouble,
+    title: 'Comfort',
+    text: 'Private rooms, simple essentials, daily care and practical prices.',
+  },
+]
+
+const homeAmenities = [
+  { icon: BedDouble, label: 'Private rooms' },
+  { icon: Wifi, label: 'Free WiFi' },
+  { icon: Check, label: 'Private toilet' },
+  { icon: Utensils, label: 'Room service' },
+  { icon: Sparkles, label: 'Daily cleaning' },
+  { icon: Coffee, label: 'Tea and coffee' },
+  { icon: Plane, label: 'Airport help' },
+  { icon: Car, label: 'Parking support' },
+  { icon: ShieldCheck, label: '24-hour security' },
+  { icon: Clock, label: 'Check-in help' },
+]
+
+function HomeKicker({ align = 'left', children, tone = 'dark' }) {
+  return (
+    <p className={`flex items-center gap-2 text-sm font-black ${align === 'center' ? 'justify-center' : ''} ${tone === 'light' ? 'text-white/90' : 'text-[#405f46]'}`}>
+      <span className={`h-3 w-3 rotate-45 rounded-[2px] ${tone === 'light' ? 'bg-white' : 'bg-[#405f46]'}`} aria-hidden="true" />
+      {children}
+    </p>
+  )
+}
+
+function HomeMiniStat({ label, value }) {
+  return (
+    <div className="border-l-2 border-[#405f46] pl-4">
+      <strong className="block text-xl font-black leading-tight text-[#1f1710] sm:text-2xl">{value}</strong>
+      <span className="mt-1 block text-sm font-bold leading-tight text-[#6d6258]">{label}</span>
+    </div>
+  )
+}
+
+function HomeValue({ icon: Icon, text, title }) {
+  return (
+    <motion.div
+      initial="hidden"
+      animate="visible"
+      variants={fadeUp}
+      transition={{ duration: 0.4 }}
+      className="text-center"
+    >
+      <span className="mx-auto grid h-14 w-14 rotate-45 place-items-center rounded-md bg-[#405f46] text-white">
+        <Icon className="-rotate-45" size={23} aria-hidden="true" />
+      </span>
+      <h3 className="mt-6 text-lg font-black text-[#1f1710]">{title}</h3>
+      <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#6d6258]">{text}</p>
+    </motion.div>
+  )
+}
+
+function HomeAmenity({ icon: Icon, label }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-left sm:gap-3">
+      <Icon className="h-4 w-4 shrink-0 text-[#dbe8d6] sm:h-[18px] sm:w-[18px]" aria-hidden="true" />
+      <span className="min-w-0 text-xs font-bold leading-tight text-white/86 sm:text-sm">{label}</span>
+    </div>
   )
 }
 
@@ -680,371 +874,269 @@ function HeroFact({ value, label }) {
   )
 }
 
-function HomeOption({ icon: Icon, onClick, text, title }) {
-  return (
-    <button className="option-tile text-left" type="button" onClick={onClick}>
-      <Icon className="text-[#7a1f2b]" size={24} aria-hidden="true" />
-      <span className="mt-4 block text-xl font-bold text-[#241f1a]">{title}</span>
-      <span className="mt-2 block leading-7 text-[#625647]">{text}</span>
-    </button>
-  )
-}
-
 function BookingPage({
-  activeDate,
-  adCursor,
-  airportPickup,
-  airportDrop,
-  bsCursor,
   checkIn,
   checkOut,
   dateMode,
-  dinnerIncluded,
-  dinnerType,
   errors,
-  foodNote,
   form,
-  guests,
+  cartItems,
+  termsAccepted,
   availabilityError,
   bookingSaving,
-  cancelErrors,
-  cancelForm,
-  cancelResult,
   nights,
-  onActiveDateChange,
-  onCalendarMove,
   onCancel,
-  onCancelBookingSubmit,
-  onCancelFormChange,
   onDateModeChange,
-  onDateSelect,
   onCheckInChange,
   onCheckOutChange,
-  onDinnerIncludedChange,
-  onDinnerTypeChange,
-  onDropChange,
-  onFoodNoteChange,
+  onCartGuestsChange,
+  onCartQuantityChange,
+  onCartRemove,
+  onRoomQuantitySelect,
   onFormChange,
-  onGuestsChange,
-  onPickupChange,
-  onRoomChange,
+  onTermsAcceptedChange,
+  onNavigate,
   onSubmit,
   preparedBooking,
   roomAvailability,
-  selectedRoom,
-  selectedRoomId,
   totals,
 }) {
   return (
-    <section className="page-shell">
+    <section className="page-shell booking-page-old">
       <div className="mx-auto max-w-7xl">
         <PageIntro
-          eyebrow="Rooms and booking"
-          title="Choose room and book here"
-          text="Pick a room first, then choose date, food, airport pickup or drop, and contact details on the same page."
+          eyebrow="Room booking"
+          title="Choose rooms for your stay"
+          text="Select dates, add one or more rooms, then complete your guest details. Multiple room types can be booked together."
         />
 
-        <form className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_390px]" onSubmit={onSubmit} noValidate>
-          <div className="grid gap-6">
-            <BookingPanel number="1" title="Choose room">
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <form className="mt-9 grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start" onSubmit={onSubmit} noValidate>
+          <div className="grid gap-5 lg:col-start-1">
+            <BookingPanel eyebrow="Rooms" title="Add rooms to your booking">
+              {availabilityError && <p className="booking-alert">We could not refresh live availability: {availabilityError}</p>}
+              {errors.cart && <p className="booking-alert booking-alert-error">{errors.cart}</p>}
+              {cartItems.length < 1 && (
+                <p className="booking-room-instruction">
+                  Please select at least one room to continue. After selecting a room, you can adjust the number of rooms and guests in the Booking Summary.
+                </p>
+              )}
+
+              <div className="room-cart-grid mt-4" id="room-results">
                 {roomTypes.map((room) => {
                   const liveRoom = roomAvailability[room.id]
                   const availableRooms = liveRoom?.availableRooms ?? room.count
                   const totalRooms = liveRoom?.totalRooms ?? room.count
                   const blockedRooms = liveRoom?.blockedRooms ?? 0
-                  const disabled = availableRooms < 1
+                  const selectedItem = cartItems.find((item) => item.roomTypeId === room.id)
+                  const selectedQuantity = selectedItem?.quantity ?? 0
+                  const selectionOrder = selectedItem
+                    ? cartItems.findIndex((item) => item.roomTypeId === room.id) + 1
+                    : 0
 
                   return (
-                    <button
+                    <BookingRoomCartCard
                       key={room.id}
-                      className={`room-choice ${selectedRoomId === room.id ? 'room-choice-active' : ''} ${disabled ? 'room-choice-disabled' : ''}`}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => onRoomChange(room.id)}
-                    >
-                      <img className="aspect-[4/3] w-full rounded object-cover" src={room.image} alt={`${room.name} room`} />
-                      <span className="mt-3 block font-bold">{room.name}</span>
-                      <span className="mt-1 block text-sm font-semibold text-[#176f46]">
-                        {disabled ? 'All booked' : `${availableRooms} of ${totalRooms} rooms left`}
-                      </span>
-                      {blockedRooms > 0 && <span className="mt-1 block text-xs font-bold text-[#8a3a32]">{blockedRooms} unavailable for maintenance/hold</span>}
-                      <span className="mt-1 block text-sm">{formatNpr(liveRoom?.price ?? room.price)} per night</span>
-                    </button>
+                      availableRooms={availableRooms}
+                      blockedRooms={blockedRooms}
+                      liveRoom={liveRoom}
+                      onQuantitySelect={onRoomQuantitySelect}
+                      room={room}
+                      selectionOrder={selectionOrder}
+                      selectedQuantity={selectedQuantity}
+                      totalRooms={totalRooms}
+                    />
                   )
                 })}
-              </div>
-              {availabilityError && <p className="mt-3 text-sm font-semibold text-[#8a3a32]">Availability is not connected yet: {availabilityError}</p>}
-              <div className="mt-4">
-                <div className="rounded-md bg-[#f7efe2] p-4">
-                  <p className="font-bold text-[#241f1a]">{selectedRoom.name}</p>
-                  <p className="mt-1 text-sm leading-6 text-[#625647]">{selectedRoom.summary}</p>
-                  <p className="mt-2 text-sm font-bold text-[#176f46]">
-                    {(roomAvailability[selectedRoom.id]?.availableRooms ?? selectedRoom.count) > 0
-                      ? `${roomAvailability[selectedRoom.id]?.availableRooms ?? selectedRoom.count} of ${selectedRoom.count} rooms free for these dates`
-                      : 'All booked for these dates'}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                {sharedRoomFacilities.map((facility) => (
-                  <div key={facility} className="flex items-center gap-3 rounded-md bg-[#fff8ed] px-3 py-3">
-                    <Check className="text-[#176f46]" size={17} aria-hidden="true" />
-                    <span className="text-sm font-semibold text-[#372f27]">{facility}</span>
-                  </div>
-                ))}
-              </div>
-              {errors.room && <p className="mt-3 text-sm font-semibold text-[#b42318]">{errors.room}</p>}
-            </BookingPanel>
-
-            <BookingPanel number="2" title="Choose dates">
-              <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-                <div className="grid content-start gap-3">
-                  <div className="flex rounded-md border border-[#d9c8ad] bg-[#f7efe2] p-1">
-                    {['AD', 'BS'].map((mode) => (
-                      <button
-                        key={mode}
-                        className={`min-h-10 flex-1 rounded px-3 text-sm font-bold transition ${
-                          dateMode === mode ? 'bg-[#7a1f2b] text-white' : 'text-[#4f4438] hover:bg-white'
-                        }`}
-                        type="button"
-                        onClick={() => onDateModeChange(mode)}
-                      >
-                        {mode}
-                      </button>
-                    ))}
-                  </div>
-                  <DateSummaryButton active={activeDate === 'checkIn'} date={checkIn} dateMode={dateMode} label="Check-in" onClick={() => onActiveDateChange('checkIn')} />
-                  <DateSummaryButton active={activeDate === 'checkOut'} date={checkOut} dateMode={dateMode} label="Check-out" onClick={() => onActiveDateChange('checkOut')} />
-                  <div className="date-entry-grid">
-                    <DateEntryInput
-                      key={`check-in-${dateMode}-${formatDateInput(checkIn)}`}
-                      date={checkIn}
-                      dateMode={dateMode}
-                      label="Check-in"
-                      minDate={startOfToday()}
-                      onChange={onCheckInChange}
-                    />
-                    <DateEntryInput
-                      key={`check-out-${dateMode}-${formatDateInput(checkOut)}`}
-                      date={checkOut}
-                      dateMode={dateMode}
-                      label="Check-out"
-                      minDate={addDays(checkIn, 1)}
-                      onChange={onCheckOutChange}
-                    />
-                  </div>
-                  {errors.date && <span className="text-sm font-semibold text-[#b42318]">{errors.date}</span>}
-                  <p className="text-xs leading-5 text-[#8a7863]">
-                    Type a {dateMode} date above or click the calendar. Checkout time: <strong>12:00 PM</strong>.
-                  </p>
-                </div>
-                <CalendarGrid
-                  adCursor={adCursor}
-                  bsCursor={bsCursor}
-                  checkIn={checkIn}
-                  checkOut={checkOut}
-                  dateMode={dateMode}
-                  onMove={onCalendarMove}
-                  onSelect={onDateSelect}
-                />
-                <p className="text-sm font-semibold text-[#625647] lg:col-span-2">
-                  {roomAvailability[selectedRoom.id]?.availableRooms > 0
-                    ? `${selectedRoom.name}: ${roomAvailability[selectedRoom.id].availableRooms} room${roomAvailability[selectedRoom.id].availableRooms === 1 ? '' : 's'} available for this stay.`
-                    : `${selectedRoom.name}: all booked for this stay.`}
-                </p>
-                <BookingInlineSummary
-                  dinnerIncluded={dinnerIncluded}
-                  dinnerType={dinnerType}
-                  guests={guests}
-                  nights={nights}
-                  onGuestsChange={onGuestsChange}
-                  selectedRoom={selectedRoom}
-                  totals={totals}
-                />
-              </div>
-            </BookingPanel>
-
-            <BookingPanel number="3" title="Food, drinks and airport">
-              <div className="grid gap-4">
-                <div className="rounded-md border border-[#d9c8ad] bg-[#f7efe2] p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="font-bold text-[#241f1a]">Food order</p>
-                      <p className="mt-1 text-sm text-[#625647]">Breakfast and dinner are not free. Every kind of food can be ordered separately.</p>
-                    </div>
-                    <div className="flex rounded-md border border-[#d9c8ad] bg-white p-1">
-                      <button className={`toggle-button ${dinnerIncluded ? 'toggle-button-active' : ''}`} type="button" onClick={() => onDinnerIncludedChange(true)}>
-                        Include
-                      </button>
-                      <button className={`toggle-button ${!dinnerIncluded ? 'toggle-button-active' : ''}`} type="button" onClick={() => onDinnerIncludedChange(false)}>
-                        Exclude
-                      </button>
-                    </div>
-                  </div>
-
-                  {dinnerIncluded && (
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                      {Object.entries(dinnerChoices).map(([key, option]) => (
-                        <button
-                          key={key}
-                          className={`choice-button ${dinnerType === key ? 'choice-button-active' : ''}`}
-                          type="button"
-                          onClick={() => onDinnerTypeChange(key)}
-                        >
-                          <span className="block font-bold">{option.label}</span>
-                          <span className="mt-1 block text-sm">
-                            {option.price > 0 ? `${formatNpr(option.price)} per guest` : 'Price confirmed by hotel'}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {dinnerIncluded && (
-                    <label className="mt-4 grid gap-2">
-                      <span className="field-label">Food note</span>
-                      <textarea
-                        className="field-control min-h-24 py-3"
-                        onChange={(event) => onFoodNoteChange(event.target.value)}
-                        placeholder="Example: buffet for 2 people, extra rice, tea, cold drinks..."
-                        value={foodNote}
-                      />
-                    </label>
-                  )}
-                </div>
-
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                  <InfoLine icon={Wine} text="Alcohol available for adult guests." />
-                  <InfoLine icon={Coffee} text="Tea, coffee, soft drinks and other drinks are available." />
-                  <InfoLine icon={Utensils} text="Food delivery to rooms is available." />
-                  <label className="flex items-start gap-3 rounded-md border border-[#d9c8ad] bg-white p-4">
-                    <input className="mt-1 h-5 w-5 accent-[#7a1f2b]" type="checkbox" checked={airportPickup} onChange={(event) => onPickupChange(event.target.checked)} />
-                    <span>
-                      <span className="block font-bold text-[#241f1a]">Airport pickup</span>
-                      <span className="mt-1 block text-sm text-[#625647]">{formatNpr(airportPrices.pickup)} fixed charge.</span>
-                    </span>
-                  </label>
-                  <label className="flex items-start gap-3 rounded-md border border-[#d9c8ad] bg-white p-4">
-                    <input className="mt-1 h-5 w-5 accent-[#7a1f2b]" type="checkbox" checked={airportDrop} onChange={(event) => onDropChange(event.target.checked)} />
-                    <span>
-                      <span className="block font-bold text-[#241f1a]">Airport drop</span>
-                      <span className="mt-1 block text-sm text-[#625647]">{formatNpr(airportPrices.drop)} fixed charge.</span>
-                    </span>
-                  </label>
-                </div>
-              </div>
-            </BookingPanel>
-
-            <BookingPanel number="4" title="Guest contact">
-              <div className="grid gap-4 md:grid-cols-3">
-                <TextField error={errors.fullName} label="Full name" name="fullName" onChange={(value) => onFormChange('fullName', value)} placeholder="Guest full name" value={form.fullName} />
-                <TextField error={errors.email} label="Email" name="email" onChange={(value) => onFormChange('email', value)} placeholder="guest@example.com" type="email" value={form.email} />
-                <TextField error={errors.phone} label="Phone number" name="phone" onChange={(value) => onFormChange('phone', value)} placeholder="+977 98..." type="tel" value={form.phone} />
-              </div>
-              {errors.submit && <p className="mt-4 text-sm font-semibold text-[#b42318]">{errors.submit}</p>}
-
-              <div className="form-action-area">
-                <div className="form-primary-actions">
-                  <button className="primary-action" type="submit" disabled={bookingSaving}>
-                    <Send size={18} aria-hidden="true" />
-                    {bookingSaving ? 'Saving...' : 'Book Room'}
-                  </button>
-                </div>
-                <button className="reset-action" type="button" onClick={onCancel}>
-                  Clear booking form
-                </button>
-              </div>
-
-              {preparedBooking && (
-                <div className="mt-4 rounded-md border border-[#176f46]/35 bg-[#eff8f2] p-4 text-[#155d34]">
-                  <p className="font-bold">Booking confirmed.</p>
-                  <p className="mt-1 text-sm">Reference: {preparedBooking.reference}. Your booking is saved and the hotel has been notified.</p>
-                </div>
-              )}
-            </BookingPanel>
-
-            <BookingPanel number="5" title="Cancel booking">
-              <div className="grid gap-4">
-                <p className="text-sm leading-6 text-[#625647]">Cancel with the same full name, email and phone number used for booking. Cancelled bookings return the room to availability.</p>
-                <div className="grid gap-4 md:grid-cols-3">
-                  <TextField error={cancelErrors.fullName} label="Full name" name="cancelFullName" onChange={(value) => onCancelFormChange('fullName', value)} placeholder="Guest full name" value={cancelForm.fullName} />
-                  <TextField error={cancelErrors.email} label="Email" name="cancelEmail" onChange={(value) => onCancelFormChange('email', value)} placeholder="guest@example.com" type="email" value={cancelForm.email} />
-                  <TextField error={cancelErrors.phone} label="Phone number" name="cancelPhone" onChange={(value) => onCancelFormChange('phone', value)} placeholder="+977 98..." type="tel" value={cancelForm.phone} />
-                </div>
-                <label className="grid gap-2">
-                  <span className="field-label">Cancel reason</span>
-                  <textarea
-                    className="field-control min-h-24 py-3"
-                    onChange={(event) => onCancelFormChange('cancelReason', event.target.value)}
-                    placeholder="Optional reason"
-                    value={cancelForm.cancelReason}
-                  />
-                </label>
-                {cancelErrors.submit && <p className="text-sm font-semibold text-[#b42318]">{cancelErrors.submit}</p>}
-                <button className="secondary-action justify-self-start" type="button" disabled={bookingSaving} onClick={onCancelBookingSubmit}>
-                  Cancel booking
-                </button>
-                {cancelResult && (
-                  <div className="rounded-md border border-[#176f46]/35 bg-[#eff8f2] p-4 text-[#155d34]">
-                    <p className="font-bold">Booking cancelled.</p>
-                    <p className="mt-1 text-sm">{cancelResult.fullName}'s booking has been cancelled and room availability has been updated.</p>
-                  </div>
-                )}
               </div>
             </BookingPanel>
           </div>
 
-          <BookingPricePanel airportDrop={airportDrop} airportPickup={airportPickup} dinnerIncluded={dinnerIncluded} dinnerType={dinnerType} guests={guests} nights={nights} selectedRoom={selectedRoom} roomAvailability={roomAvailability[selectedRoom.id]} totals={totals} />
+          <BookingCartPanel
+            bookingSaving={bookingSaving}
+            cartItems={cartItems}
+            checkIn={checkIn}
+            checkOut={checkOut}
+            dateMode={dateMode}
+            errors={errors}
+            form={form}
+            nights={nights}
+            onCancel={onCancel}
+            onCheckInChange={onCheckInChange}
+            onCheckOutChange={onCheckOutChange}
+            onDateModeChange={onDateModeChange}
+            onFormChange={onFormChange}
+            onGuestsChange={onCartGuestsChange}
+            onNavigate={onNavigate}
+            onQuantityChange={onCartQuantityChange}
+            onRemove={onCartRemove}
+            onTermsAcceptedChange={onTermsAcceptedChange}
+            preparedBooking={preparedBooking}
+            termsAccepted={termsAccepted}
+            totals={totals}
+          />
         </form>
+
+        <BookingPropertyDetails onNavigate={onNavigate} />
       </div>
     </section>
   )
 }
 
-function BookingPanel({ children, number, title }) {
+function BookingPanel({ children, eyebrow, title }) {
   return (
     <section className="content-panel">
-      <div className="mb-5 flex items-center gap-3">
-        <span className="grid h-9 w-9 place-items-center rounded bg-[#7a1f2b] text-sm font-bold text-white">{number}</span>
-        <h2 className="text-2xl font-bold text-[#241f1a]">{title}</h2>
+      <div className="mb-5">
+        <p className="hotel-section-kicker">{eyebrow}</p>
+        <h2 className="mt-1 text-2xl font-bold text-[#20251f]">{title}</h2>
       </div>
       {children}
     </section>
   )
 }
 
-function TextField({ error, label, name, onChange, placeholder, type = 'text', value }) {
+function BookingRoomCartCard({
+  availableRooms,
+  blockedRooms,
+  liveRoom,
+  onQuantitySelect,
+  room,
+  selectionOrder,
+  selectedQuantity,
+  totalRooms,
+}) {
+  const price = liveRoom?.price ?? room.price
+  const isFullyBooked = availableRooms < 1
+  const isSelected = selectedQuantity > 0
+
+  function handleSelect() {
+    if (isFullyBooked) return
+    onQuantitySelect(room.id, isSelected ? 0 : 1)
+  }
+
+  function handleKeyDown(event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    handleSelect()
+  }
+
+  return (
+    <article
+      aria-disabled={isFullyBooked ? 'true' : undefined}
+      aria-pressed={isSelected}
+      className={`room-cart-card ${isSelected ? 'room-cart-card-active' : ''}`}
+      onClick={handleSelect}
+      onKeyDown={handleKeyDown}
+      role="button"
+      tabIndex={isFullyBooked ? -1 : 0}
+    >
+      <div className="room-cart-image">
+        <img src={room.image} alt={`${room.name} room`} />
+        {availableRooms <= 2 && availableRooms > 0 && <span>Last {availableRooms} rooms</span>}
+      </div>
+      <div className="mt-4 flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-lg font-bold text-[#20251f]">{room.name}</h3>
+          <p className="mt-2 text-sm leading-6 text-[#5f675d]">{room.summary}</p>
+        </div>
+        {isSelected && <span className="room-cart-count">{selectionOrder}</span>}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <span className="room-detail-pill">{room.capacityText}</span>
+        <span className="room-detail-pill">{room.bedText}</span>
+      </div>
+      <div className="mt-4 grid gap-2 text-sm leading-6 text-[#5f675d]">
+        <span>{availableRooms > 0 ? `${availableRooms} of ${totalRooms} rooms available` : 'Fully booked'}</span>
+        <span>Check-in from {checkInTimeText}</span>
+        <span>Check-out by {checkOutTimeText}</span>
+        {blockedRooms > 0 && <span>{blockedRooms} temporarily held</span>}
+        {sharedRoomFacilities.slice(0, 2).map((facility) => (
+          <span key={facility} className="inline-flex items-center gap-2">
+            <Check size={14} aria-hidden="true" />
+            {facility}
+          </span>
+        ))}
+      </div>
+      <div className="mt-5 flex items-end justify-between gap-3 border-t border-[#cdd3c8] pt-4">
+        <div>
+          <strong className="block text-xl text-[#405f46]">{formatNpr(price)}</strong>
+          <span className="text-xs font-bold uppercase tracking-[0.04em] text-[#5f675d]">Per night</span>
+        </div>
+        <span className={`room-card-status ${isSelected ? 'room-card-status-selected' : ''}`}>
+          {isFullyBooked ? 'Fully booked' : isSelected ? 'Selected' : 'Available'}
+        </span>
+      </div>
+    </article>
+  )
+}
+
+function BookingPropertyDetails({ onNavigate }) {
+  return (
+    <section className="booking-property-card">
+      <div>
+        <p className="hotel-section-kicker">Property details</p>
+        <h2>{siteInfo.shortName}</h2>
+        <p>
+          {siteInfo.shortName} is a budget-friendly guest house near New Bus Park with clean private rooms,
+          room service, daily cleaning and easy access to transport around Kathmandu.
+        </p>
+        <div className="booking-property-links">
+          <button type="button" onClick={() => onNavigate('home')}>Home</button>
+          <button type="button" onClick={() => onNavigate('services')}>Services</button>
+          <button type="button" onClick={() => onNavigate('payment')}>Payment</button>
+          <button type="button" onClick={() => onNavigate('home')}>Location</button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function TextField({ error, label, name, onChange, placeholder, required = false, type = 'text', value }) {
   return (
     <label className="grid gap-2">
-      <span className="field-label">{label}</span>
+      <span className="field-label">
+        {label}
+        {required && <span className="text-[#a04438]" aria-hidden="true"> *</span>}
+      </span>
       <input
         className={`field-control ${error ? 'field-control-error' : ''}`}
         name={name}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
+        required={required}
         type={type}
         value={value}
       />
-      {error && <span className="text-sm font-semibold text-[#b42318]">{error}</span>}
+      {error && <span className="text-sm font-semibold text-[#a04438]">{error}</span>}
     </label>
   )
 }
 
-function DateSummaryButton({ active, date, dateMode, label, onClick }) {
-  const isCheckOut = label === 'Check-out'
-  const primaryDate = dateMode === 'BS' ? formatBsDate(date) : formatAdDate(date)
-  const secondaryDate = dateMode === 'BS' ? formatAdDate(date) : formatBsDate(date)
-
+function TermsAgreement({ accepted, error, onChange }) {
   return (
-    <button className={`date-summary-button ${active ? 'date-summary-button-active' : ''}`} type="button" onClick={onClick}>
-      <span className="block text-sm font-bold text-[#7a1f2b]">{label}</span>
-      <span className="mt-2 block text-lg font-bold text-[#241f1a]">{primaryDate}</span>
-      <span className="mt-1 block text-sm text-[#625647]">{secondaryDate}</span>
-      {isCheckOut && (
-        <span className="mt-1 block text-xs font-bold text-[#7a1f2b]">Checkout by 12:00 PM (Nepali time)</span>
-      )}
-    </button>
+    <div className="mt-5">
+      <div className={`terms-agreement ${error ? 'terms-agreement-error' : ''}`}>
+        <input
+          id="booking-terms"
+          aria-describedby={error ? 'booking-terms-error' : undefined}
+          aria-invalid={error ? 'true' : undefined}
+          checked={accepted}
+          onChange={(event) => onChange(event.target.checked)}
+          required
+          type="checkbox"
+        />
+        <label className="sr-only" htmlFor="booking-terms">
+          Accept terms and conditions
+        </label>
+        <p>
+          By selecting this, I acknowledge that I have read and I accept the{' '}
+          <a href={termsPdfHref} target="_blank" rel="noreferrer">
+            terms & conditions
+          </a>
+          .
+        </p>
+      </div>
+      {error && <p id="booking-terms-error" className="mt-2 text-sm font-semibold text-[#a04438]">{error}</p>}
+    </div>
   )
 }
 
@@ -1098,148 +1190,281 @@ function DateEntryInput({ date, dateMode, label, minDate, onChange }) {
   )
 }
 
-function CalendarGrid({ adCursor, bsCursor, checkIn, checkOut, dateMode, onMove, onSelect }) {
-  const today = startOfToday()
-  const cells = dateMode === 'AD' ? getAdCalendarCells(adCursor) : getBsCalendarCells(bsCursor)
-  const title =
-    dateMode === 'AD'
-      ? adCursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-      : `${bsMonths[bsCursor.month - 1].np} ${toNepaliNumber(bsCursor.year)} BS`
-
+function BookingCartPanel({
+  bookingSaving,
+  cartItems,
+  checkIn,
+  checkOut,
+  dateMode,
+  errors,
+  form,
+  nights,
+  onCancel,
+  onCheckInChange,
+  onCheckOutChange,
+  onDateModeChange,
+  onFormChange,
+  onGuestsChange,
+  onNavigate,
+  onQuantityChange,
+  onRemove,
+  onTermsAcceptedChange,
+  preparedBooking,
+  termsAccepted,
+  totals,
+}) {
   return (
-    <div className="calendar-panel">
-      <div className="calendar-header">
-        <button className="calendar-nav-button" type="button" onClick={() => onMove(-1)} aria-label="Previous month">
-          <ChevronLeft size={18} aria-hidden="true" />
-        </button>
-        <div className="text-center">
-          <p className="calendar-month-title">{title}</p>
+    <aside className="booking-cart-panel lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <div className="booking-cart-head">
+        <div>
+          <p className="text-sm font-bold text-[#405f46]">Booking summary</p>
+          <h2>Selected rooms</h2>
         </div>
-        <button className="calendar-nav-button" type="button" onClick={() => onMove(1)} aria-label="Next month">
-          <ChevronRight size={18} aria-hidden="true" />
+        <span>{totals.roomCount} room{totals.roomCount === 1 ? '' : 's'}</span>
+      </div>
+
+      <div className="border-b border-[#deded9] py-4">
+        <div className="flex items-center justify-between gap-3">
+          <p className="hotel-section-kicker">Stay dates</p>
+          <div className="flex items-center gap-2" aria-label="Date calendar type">
+            {['AD', 'BS'].map((mode) => (
+              <button
+                key={mode}
+                className={`toggle-button ${dateMode === mode ? 'toggle-button-active' : ''}`}
+                type="button"
+                onClick={() => onDateModeChange(mode)}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="date-entry-grid mt-4">
+          <DateEntryInput
+            key={`summary-check-in-${dateMode}-${formatDateInput(checkIn)}`}
+            date={checkIn}
+            dateMode={dateMode}
+            label="Check-in"
+            minDate={startOfToday()}
+            onChange={onCheckInChange}
+          />
+          <DateEntryInput
+            key={`summary-check-out-${dateMode}-${formatDateInput(checkOut)}`}
+            date={checkOut}
+            dateMode={dateMode}
+            label="Check-out"
+            minDate={addDays(checkIn, 1)}
+            onChange={onCheckOutChange}
+          />
+        </div>
+        {errors.date && <p className="booking-alert mt-4">{errors.date}</p>}
+      </div>
+
+      {cartItems.length < 1 ? (
+        <div className="booking-cart-empty">
+          <BedDouble size={24} aria-hidden="true" />
+          <p>Please select a room from the room list to begin your booking.</p>
+        </div>
+      ) : (
+        <div className="booking-cart-list">
+          {cartItems.map((item) => (
+            <div key={item.roomTypeId} className="booking-cart-item">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3>{item.name}</h3>
+                  <p>{formatNpr(item.price)} x {nights} night{nights === 1 ? '' : 's'}</p>
+                </div>
+                <button className="cart-icon-action" type="button" onClick={() => onRemove(item.roomTypeId)} aria-label={`Remove ${item.name}`}>
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="booking-cart-controls">
+                <label>
+                  <span>Rooms</span>
+                  <select value={item.quantity} onChange={(event) => onQuantityChange(item.roomTypeId, event.target.value)}>
+                    {Array.from({ length: Math.max(item.availableRooms, 1) }, (_, index) => index + 1).map((count) => (
+                      <option key={count} value={count}>
+                        {count}
+                      </option>
+                    ))}
+                  </select>
+                  <small>{item.availableRooms} available</small>
+                </label>
+
+                <label>
+                  <span>Guests per room</span>
+                  <select value={item.guests} onChange={(event) => onGuestsChange(item.roomTypeId, event.target.value)}>
+                    {guestOptions(item).map((count) => (
+                      <option key={count} value={count}>
+                        {count}
+                      </option>
+                    ))}
+                  </select>
+                  <small>{guestRangeText(item)}</small>
+                </label>
+              </div>
+
+              <div className="booking-cart-line-total">
+                <span>{item.quantity} room{item.quantity === 1 ? '' : 's'} x {item.guests} guest{item.guests === 1 ? '' : 's'}</span>
+                <strong>{formatNpr(item.price * item.quantity * nights)}</strong>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="booking-cart-total">
+        <span>Total</span>
+        <strong>{formatNpr(totals.grandTotal)}</strong>
+      </div>
+      <p className="mt-3 text-sm leading-6 text-[#5f675d]">
+        {nights} night{nights === 1 ? '' : 's'} selected. Extra services are paid separately at the hotel.
+      </p>
+
+      <div className="booking-contact-step">
+        <div>
+          <p className="text-sm font-bold text-[#405f46]">Contact details</p>
+          <h3>Complete booking</h3>
+        </div>
+        <div className="grid gap-3">
+          <TextField error={errors.fullName} label="Full name" name="fullName" onChange={(value) => onFormChange('fullName', value)} placeholder="Guest full name" required value={form.fullName} />
+          <TextField error={errors.email} label="Email" name="email" onChange={(value) => onFormChange('email', value)} placeholder="guest@example.com" required type="email" value={form.email} />
+          <TextField error={errors.phone} label="Phone / WhatsApp number" name="phone" onChange={(value) => onFormChange('phone', value)} placeholder="+977 98..." required type="tel" value={form.phone} />
+          <label className="grid gap-2">
+            <span className="field-label uppercase tracking-[0.04em]">Special requests</span>
+            <textarea
+              className="field-control min-h-24 resize-y py-3 text-sm leading-6 placeholder:text-[#8a8f9f]"
+              name="specialRequests"
+              onChange={(event) => onFormChange('specialRequests', event.target.value)}
+              placeholder="Early check-in, bed preference, quiet room..."
+              value={form.specialRequests}
+            />
+          </label>
+        </div>
+        {errors.submit && <p className="text-sm font-semibold text-[#a04438]">{errors.submit}</p>}
+      </div>
+
+      <div className="booking-cart-confirm">
+        <TermsAgreement
+          accepted={termsAccepted}
+          error={errors.terms}
+          onChange={onTermsAcceptedChange}
+        />
+        <button className="primary-action booking-complete-action" type="submit" disabled={bookingSaving || cartItems.length < 1 || Boolean(preparedBooking)}>
+          <Send size={18} aria-hidden="true" />
+          {preparedBooking ? 'Request sent' : bookingSaving ? 'Saving...' : 'Send booking request'}
+        </button>
+        <button className="reset-action" type="button" onClick={onCancel}>
+          Clear booking form
         </button>
       </div>
 
-      <div className="calendar-week-row">
-        {weekLabels.map((day) => (
-          <span key={day}>
-            {day}
+      {preparedBooking && (
+        <div className="booking-cart-success">
+          <p>Payment required to reserve your room.</p>
+          <span>
+            {preparedBooking.bookings?.length > 1 ? 'References' : 'Reference'}: {preparedBooking.reference}. Your request has been sent to the hotel. A room is reserved only after payment is completed and verified by the hotel. Please complete payment within 4 hours, otherwise the request will be automatically cancelled.
           </span>
-        ))}
-      </div>
-
-      <div className="calendar-grid">
-        {cells.map((cell, index) => {
-          if (!cell) return <span key={`blank-${index}`} className="calendar-blank" />
-
-          const selectedCheckIn = sameDate(cell.date, checkIn)
-          const selectedCheckOut = sameDate(cell.date, checkOut)
-          const inRange = compareDates(cell.date, checkIn) > 0 && compareDates(cell.date, checkOut) < 0
-          // Allow today and all future dates; only disable strictly past dates
-          const disabled = compareDates(cell.date, today) < 0
-          const isToday = sameDate(cell.date, today)
-          const label = dateMode === 'BS' ? toNepaliNumber(cell.day) : cell.day
-
-          return (
-            <button
-              key={cell.key}
-              className={`calendar-day ${isToday && !selectedCheckIn && !selectedCheckOut ? 'calendar-day-today' : ''} ${selectedCheckIn ? 'calendar-day-start' : ''} ${selectedCheckOut ? 'calendar-day-end' : ''} ${inRange ? 'calendar-day-range' : ''}`}
-              type="button"
-              disabled={disabled}
-              onClick={() => onSelect(cell.date)}
-              title={isToday ? 'Today – available to select' : undefined}
-            >
-              {label}
-              {isToday && !selectedCheckIn && !selectedCheckOut && (
-                <span style={{ display: 'block', fontSize: '0.55rem', lineHeight: 1, marginTop: '2px', opacity: 0.75 }}>today</span>
-              )}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-function InfoLine({ icon: Icon, text }) {
-  return (
-    <div className="flex items-start gap-3 rounded-md border border-[#d9c8ad] bg-white p-4">
-      <Icon className="mt-0.5 text-[#7a1f2b]" size={19} aria-hidden="true" />
-      <span className="font-semibold leading-6 text-[#372f27]">{text}</span>
-    </div>
-  )
-}
-
-function BookingInlineSummary({ dinnerIncluded, dinnerType, guests, nights, onGuestsChange, selectedRoom, totals }) {
-  const dinner = dinnerChoices[dinnerType]
-
-  return (
-    <div className="booking-inline-summary">
-      <label className="grid gap-2">
-        <span className="field-label">Guests</span>
-        <select className="field-control" value={guests} onChange={(event) => onGuestsChange(event.target.value)}>
-          {guestOptions(selectedRoom).map((count) => (
-            <option key={count} value={count}>
-              {count} guest{count === 1 ? '' : 's'}
-            </option>
-          ))}
-        </select>
-        <span className="text-xs font-semibold text-[#625647]">{guestRangeText(selectedRoom)}</span>
-      </label>
-      <div className="booking-inline-total">
-        <span>Estimated total</span>
-        <strong>{formatNpr(totals.grandTotal)}</strong>
-        <small>
-          {formatNpr(selectedRoom.price)} x {nights} night{nights === 1 ? '' : 's'}
-          {dinnerIncluded ? ` + ${dinner.label} for ${guests}` : ''}
-        </small>
-      </div>
-    </div>
-  )
-}
-
-function BookingPricePanel({ airportDrop, airportPickup, dinnerIncluded, dinnerType, guests, nights, selectedRoom, roomAvailability, totals }) {
-  const dinner = dinnerChoices[dinnerType]
-  const availableRooms = roomAvailability?.availableRooms ?? selectedRoom.count
-  const totalRooms = roomAvailability?.totalRooms ?? selectedRoom.count
-
-  return (
-    <aside className="price-panel hidden lg:sticky lg:top-24 lg:block">
-      <img className="aspect-[4/3] w-full rounded object-cover" src={selectedRoom.image} alt={`${selectedRoom.name} room`} />
-      <div className="mt-5">
-        <p className="text-sm font-bold text-[#7a1f2b]">{availableRooms > 0 ? `${availableRooms} of ${totalRooms} rooms available` : 'All booked for selected dates'}</p>
-        <h3 className="mt-1 text-2xl font-bold text-[#241f1a]">{selectedRoom.name}</h3>
-        <p className="mt-2 text-[#625647]">{selectedRoom.bedText}. {guestRangeText(selectedRoom)}. Private toilet and fan included.</p>
-      </div>
-
-      <div className="mt-6 grid gap-3 border-y border-[#d9c8ad] py-5">
-        <PriceLine label={`${formatNpr(selectedRoom.price)} x ${nights} night${nights === 1 ? '' : 's'}`} value={totals.roomTotal} />
-        <PriceLine
-          label={dinnerIncluded ? `${dinner.label} x ${guests} guest${Number(guests) === 1 ? '' : 's'} x ${nights}` : 'Food excluded'}
-          value={totals.dinnerTotal}
-          valueText={dinnerIncluded && dinner.price === 0 ? 'Confirm' : undefined}
-        />
-        <PriceLine
-          label={airportPickup || airportDrop ? 'Airport service' : 'Airport service not selected'}
-          value={totals.airportTotal}
-        />
-      </div>
-
-      <div className="mt-5 flex items-end justify-between gap-4">
-        <span className="font-bold text-[#372f27]">Estimated total</span>
-        <strong className="text-3xl text-[#7a1f2b]">{formatNpr(totals.grandTotal)}</strong>
-      </div>
-      <p className="mt-3 text-sm leading-6 text-[#625647]">Final room availability, food order and pickup charge are confirmed by the hotel.</p>
+          <span>
+            The staff will confirm the booking manually after payment verification.
+          </span>
+          <button className="primary-action booking-payment-action mt-4" type="button" onClick={() => onNavigate('payment')}>
+            <QrCode size={18} aria-hidden="true" />
+            Proceed to payment
+          </button>
+        </div>
+      )}
     </aside>
   )
 }
 
-function PriceLine({ label, value, valueText }) {
+function CancelBookingPage({ errors, form, onChange, onSubmit, result, saving }) {
   return (
-    <div className="flex items-center justify-between gap-4 text-sm">
-      <span className="text-[#625647]">{label}</span>
-      <strong className="text-[#372f27]">{valueText ?? formatNpr(value)}</strong>
-    </div>
+    <section className="page-shell bg-[#fbfaf6]">
+      <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
+        <div>
+          <PageIntro
+            align="left"
+            eyebrow="Cancel booking"
+            title="Cancel a room booking"
+            text="Enter the same guest name, email, phone number and room type used for the booking you want to cancel."
+          />
+          <div className="mt-8 rounded-md border border-[#2f684d]/20 bg-[#eef0eb] p-5 text-[#315c40]">
+            <p className="font-bold">Refund estimate</p>
+            <p className="mt-2 text-sm leading-6">
+              After cancellation, the room is released back to availability and any eligible refund estimate is shown here.
+            </p>
+          </div>
+          <div className="mt-4 rounded-md border border-[#405f46]/25 bg-white p-5 text-[#303830]">
+            <p className="font-bold text-[#405f46]">Staff follow-up</p>
+            <p className="mt-2 text-sm leading-6">
+              After your cancellation is submitted, our staff will contact you through the refund and payment process.
+            </p>
+          </div>
+        </div>
+
+        <form className="content-panel" onSubmit={onSubmit} noValidate>
+          <div className="grid gap-4 md:grid-cols-2">
+            <TextField error={errors.fullName} label="Full name" name="cancelFullName" onChange={(value) => onChange('fullName', value)} placeholder="Guest full name" required value={form.fullName} />
+            <TextField error={errors.email} label="Email" name="cancelEmail" onChange={(value) => onChange('email', value)} placeholder="guest@example.com" required type="email" value={form.email} />
+            <TextField error={errors.phone} label="Phone / WhatsApp number" name="cancelPhone" onChange={(value) => onChange('phone', value)} placeholder="+977 98..." required type="tel" value={form.phone} />
+            <label className="grid gap-2">
+              <span className="field-label">
+                Room type<span className="text-[#a04438]" aria-hidden="true"> *</span>
+              </span>
+              <select
+                className={`field-control ${errors.roomTypeId ? 'field-control-error' : ''}`}
+                name="cancelRoomType"
+                onChange={(event) => onChange('roomTypeId', event.target.value)}
+                required
+                value={form.roomTypeId}
+              >
+                <option value="">Select booked room</option>
+                {roomTypes.map((room) => (
+                  <option key={room.id} value={room.id}>
+                    {room.name}
+                  </option>
+                ))}
+              </select>
+              {errors.roomTypeId && <span className="text-sm font-semibold text-[#a04438]">{errors.roomTypeId}</span>}
+            </label>
+            <label className="grid gap-2 md:col-span-2">
+              <span className="field-label">Cancellation reason</span>
+              <textarea
+                className="field-control min-h-28 py-3"
+                onChange={(event) => onChange('cancelReason', event.target.value)}
+                placeholder="Optional reason"
+                value={form.cancelReason}
+              />
+            </label>
+          </div>
+
+          {errors.submit && <p className="mt-4 text-sm font-semibold text-[#a04438]">{errors.submit}</p>}
+
+          <div className="form-action-area">
+            <div className="form-primary-actions">
+              <button className="primary-action" type="submit" disabled={saving}>
+                {saving ? 'Cancelling...' : 'Cancel booking'}
+              </button>
+            </div>
+          </div>
+
+          {result && (
+            <div className="mt-5 rounded-md border border-[#2f684d]/35 bg-[#e8f0e8] p-4 text-[#315c40]">
+              <p className="font-bold">Cancellation recorded.</p>
+              <p className="mt-1 text-sm">{result.fullName}'s {result.roomType?.name || 'room'} booking has been cancelled and room availability has been updated.</p>
+              <p className="mt-2 text-sm">Our staff will contact you shortly about the refund or payment process.</p>
+              {result.refundDetails && (
+                <p className="mt-2 text-sm font-semibold">
+                  Estimated refund: {result.refundDetails.refundPercent}% ({formatNpr(result.refundDetails.refundAmount)})
+                </p>
+              )}
+            </div>
+          )}
+        </form>
+      </div>
+    </section>
   )
 }
 
@@ -1247,32 +1472,32 @@ function ServicesPage({ onNavigate }) {
   const serviceIcons = [Utensils, Utensils, Coffee, Wine, Wine, Check, Plane, Check]
 
   return (
-    <section className="page-shell bg-[#fffaf2]">
+    <section className="page-shell bg-[#fbfaf6]">
       <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
         <div>
           <PageIntro
             align="left"
-            eyebrow="Food, drinks and help"
+            eyebrow="Dining and guest support"
             title="Hotel services"
-            text="Food and drinks can be ordered to rooms. Cleaning is free, and travel help is available by request."
+            text="Meals and drinks can be ordered to your room. Daily cleaning is included, and travel help is available on request."
           />
           <div className="mt-8 grid gap-3">
             {guestServices.map((service, index) => {
               const Icon = serviceIcons[index] ?? Check
               return (
                 <div key={service} className="service-line">
-                  <Icon className="text-[#7a1f2b]" size={19} aria-hidden="true" />
-                  <span className="font-semibold text-[#372f27]">{service}</span>
+                  <Icon className="text-[#405f46]" size={19} aria-hidden="true" />
+                  <span className="font-semibold text-[#303830]">{service}</span>
                 </div>
               )
             })}
           </div>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <button className="primary-action" type="button" onClick={() => onNavigate('booking')}>
-              Book
+              Book now
             </button>
             <button className="secondary-action" type="button" onClick={() => onNavigate('inquiry')}>
-              Ask First
+              Ask a question
             </button>
           </div>
         </div>
@@ -1283,75 +1508,88 @@ function ServicesPage({ onNavigate }) {
   )
 }
 
-function LocationPage() {
+function PaymentPage() {
   return (
-    <section className="page-shell">
-      <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.78fr)]">
-        <div>
-          <PageIntro
-            align="left"
-            eyebrow="Location"
-            title="Near New Bus Park"
-            text="Good for transit guests, city visitors and travelers who need quick movement around Kathmandu."
-          />
-          <div className="mt-8 grid gap-3">
-            {nearbyPlaces.map((place, index) => (
-              <div key={place} className="flex items-center gap-3">
-                {index === 0 ? <Bus className="text-[#7a1f2b]" size={20} aria-hidden="true" /> : <MapPin className="text-[#7a1f2b]" size={20} aria-hidden="true" />}
-                <span className="font-semibold text-[#372f27]">{place}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <a className="primary-action" href={siteInfo.mapUrl} target="_blank" rel="noreferrer">
-              <MapPin size={18} aria-hidden="true" />
-              Open Google Map
-            </a>
-          </div>
-        </div>
-
-        <iframe
-          className="location-map-frame"
-          src={siteInfo.mapEmbedSrc}
-          title="Kamalamai Guest House map"
-          allowFullScreen
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
+    <section className="page-shell bg-[#fbfaf6]">
+      <div className="mx-auto max-w-7xl">
+        <PageIntro
+          eyebrow="Payment"
+          title="Pay by QR or bank account"
+          text="Use a QR code or the bank details below to complete your room payment."
         />
-      </div>
 
-      <div className="mx-auto mt-10 max-w-7xl">
-        <div className="location-table-head">
-          <div>
-            <p className="font-bold text-[#7a1f2b]">Places to visit</p>
-            <h2 className="mt-1 text-2xl font-bold text-[#241f1a]">Popular Kathmandu valley spots</h2>
-          </div>
-          <p>Guests can use these links to plan temple visits, heritage walks, food areas and day trips.</p>
-        </div>
-        <div className="location-table">
-          <div className="location-table-row location-table-row-head">
-            <span>Place</span>
-            <span>Description</span>
-            <span>Map</span>
-          </div>
-          {touristPlaces.map((item) => (
-            <div key={item.place} className="location-table-row">
-              <strong>{item.place}</strong>
-              <span>{item.description}</span>
-              <a
-                className="location-map-link"
-                href={item.mapUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <MapPin size={13} aria-hidden="true" />
-                Open Map
-              </a>
-            </div>
-          ))}
+        <div className="mt-9 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_360px] lg:items-start">
+          <PaymentQrCard
+            image={siddharthaBankQr}
+            title="Siddhartha Bank QR"
+            text="Scan this QR for direct Siddhartha Bank payment."
+          />
+          <PaymentQrCard
+            image={businessQr}
+            title="Business QR"
+            text="Scan this QR for business account payment."
+          />
+          <PaymentAccountCard />
         </div>
       </div>
     </section>
+  )
+}
+
+function PaymentQrCard({ image, text, title }) {
+  return (
+    <motion.article
+      initial="hidden"
+      animate="visible"
+      variants={fadeUp}
+      transition={{ duration: 0.4 }}
+      className="content-panel overflow-hidden transition hover:-translate-y-1 hover:border-[#405f46]"
+    >
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded bg-[#e8f0e8] text-[#405f46]">
+          <QrCode size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="text-xl font-bold text-[#20251f]">{title}</h2>
+          <p className="mt-1 text-sm leading-6 text-[#5f675d]">{text}</p>
+        </div>
+      </div>
+
+      <div className="mt-5 rounded-md border border-[#cdd3c8] bg-white p-3">
+        <img className="mx-auto aspect-square w-full max-w-sm rounded object-contain" src={image} alt={title} />
+      </div>
+    </motion.article>
+  )
+}
+
+function PaymentAccountCard() {
+  return (
+    <aside className="content-panel bg-[#eef0eb]">
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded bg-white text-[#405f46]">
+          <Landmark size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="text-xl font-bold text-[#20251f]">Bank account</h2>
+          <p className="mt-1 text-sm leading-6 text-[#5f675d]">Use these details for direct bank transfer.</p>
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-4 border-t border-[#cdd3c8] pt-5">
+        <PaymentDetail label="Bank name" value={paymentBankDetails.bankName} />
+        <PaymentDetail label="Account number" value={paymentBankDetails.accountNumber} />
+        <PaymentDetail label="Account owner" value={paymentBankDetails.accountOwner} />
+      </div>
+    </aside>
+  )
+}
+
+function PaymentDetail({ label, value }) {
+  return (
+    <div>
+      <span className="block text-xs font-black uppercase tracking-[0.05em] text-[#5f675d]">{label}</span>
+      <strong className="mt-1 block break-words text-lg text-[#20251f]">{value}</strong>
+    </div>
   )
 }
 
@@ -1364,9 +1602,16 @@ function InquiryPage({ errors, form, onCancel, onChange, onSubmit, preparedInqui
             align="left"
             eyebrow="Inquiry"
             title="Ask before booking"
-            text="Use this place for room questions, food questions, alcohol or drink questions, pickup timing, or anything unclear."
+            text="Send questions about rooms, meals, arrival timing, location or special requests before you book."
           />
-          <img className="mt-8 aspect-[4/3] w-full rounded-md object-cover" src={inquiryImage} alt="Hotel counter drinks and inquiry support" />
+          <div className="mt-6 flex items-start gap-3 rounded-md border border-[#2f684d]/20 bg-[#f0f4f0] p-4 text-[#2f684d]">
+            <MessageCircle className="mt-0.5 shrink-0" size={18} aria-hidden="true" />
+            <p className="text-sm">
+              <strong className="block font-semibold">Quick response</strong>
+              We will respond by WhatsApp, email or SMS.
+            </p>
+          </div>
+          <img className="mt-8 aspect-[4/3] w-full rounded-md object-cover" src={inquiryImage} alt="Hotel counter and inquiry support" />
         </div>
 
         <form className="content-panel" onSubmit={onSubmit} noValidate>
@@ -1379,10 +1624,10 @@ function InquiryPage({ errors, form, onCancel, onChange, onSubmit, preparedInqui
               <textarea
                 className={`field-control min-h-40 py-3 ${errors.message ? 'field-control-error' : ''}`}
                 onChange={(event) => onChange('message', event.target.value)}
-                placeholder="Ask about rooms, food, drinks, pickup or location..."
+                placeholder="Ask about rooms, food, timing or location..."
                 value={form.message}
               />
-              {errors.message && <span className="text-sm font-semibold text-[#b42318]">{errors.message}</span>}
+              {errors.message && <span className="text-sm font-semibold text-[#a04438]">{errors.message}</span>}
             </label>
           </div>
 
@@ -1390,19 +1635,19 @@ function InquiryPage({ errors, form, onCancel, onChange, onSubmit, preparedInqui
             <div className="form-primary-actions">
               <button className="primary-action" type="submit" disabled={saving}>
                 <Send size={18} aria-hidden="true" />
-                {saving ? 'Saving...' : 'Prepare Inquiry'}
+                {saving ? 'Sending...' : 'Send inquiry'}
               </button>
             </div>
             <button className="reset-action" type="button" onClick={onCancel}>
               Clear inquiry form
             </button>
           </div>
-          {errors.submit && <p className="mt-4 text-sm font-semibold text-[#b42318]">{errors.submit}</p>}
+          {errors.submit && <p className="mt-4 text-sm font-semibold text-[#a04438]">{errors.submit}</p>}
 
           {preparedInquiry && (
-            <div className="mt-4 rounded-md border border-[#176f46]/35 bg-[#eff8f2] p-4 text-[#155d34]">
+            <div className="mt-4 rounded-md border border-[#2f684d]/35 bg-[#e8f0e8] p-4 text-[#315c40]">
               <p className="font-bold">Inquiry sent.</p>
-              <p className="mt-1 text-sm">Inquiry #{preparedInquiry.id} is saved in admin and the hotel has been notified.</p>
+              <p className="mt-1 text-sm">Thank you. We have received your message and will reply soon.</p>
             </div>
           )}
         </form>
@@ -1420,21 +1665,51 @@ function PageIntro({ align = 'center', eyebrow, text, title }) {
       transition={{ duration: 0.4 }}
       className={align === 'center' ? 'mx-auto max-w-3xl text-center' : 'max-w-2xl'}
     >
-      <p className="font-bold text-[#7a1f2b]">{eyebrow}</p>
-      <h1 className="mt-2 font-serif text-3xl leading-tight text-[#241f1a] sm:text-5xl">{title}</h1>
-      <p className="mt-3 leading-7 text-[#625647] sm:mt-4 sm:leading-8">{text}</p>
+      <p className="font-bold text-[#405f46]">{eyebrow}</p>
+      <h1 className="mt-2 font-serif text-3xl leading-tight text-[#20251f] sm:text-5xl">{title}</h1>
+      <p className="mt-3 leading-7 text-[#5f675d] sm:mt-4 sm:leading-8">{text}</p>
     </motion.div>
   )
 }
 
-function SectionHeading({ eyebrow, text, title }) {
-  return (
-    <div className="mx-auto max-w-3xl text-center">
-      <p className="font-bold text-[#7a1f2b]">{eyebrow}</p>
-      <h2 className="mt-2 font-serif text-3xl leading-tight text-[#241f1a] sm:text-5xl">{title}</h2>
-      <p className="mt-3 leading-7 text-[#625647] sm:mt-4 sm:leading-8">{text}</p>
-    </div>
-  )
+function buildCartItem(item, availability) {
+  const room = roomTypes.find((roomType) => roomType.id === item.roomTypeId)
+  if (!room) return null
+
+  const quantity = Math.max(1, Number(item.quantity) || 1)
+  const price = availability?.price ?? room.price
+  const liveRoom = {
+    ...room,
+    count: availability?.totalRooms ?? room.count,
+    price,
+    minGuests: availability?.minGuests ?? room.minGuests ?? 1,
+    capacity: availability?.capacity ?? room.capacity,
+    capacityText: availability?.capacityText ?? room.capacityText,
+    bedText: availability?.bedText ?? room.bedText,
+  }
+
+  return {
+    ...liveRoom,
+    roomTypeId: room.id,
+    availableRooms: availability?.availableRooms ?? room.count,
+    blockedRooms: availability?.blockedRooms ?? 0,
+    quantity,
+    guests: clamp(Number(item.guests) || liveRoom.minGuests, liveRoom.minGuests, liveRoom.capacity),
+  }
+}
+
+function bookingCartTotal(cartItems, nights) {
+  const roomSubtotal = cartItems.reduce((total, item) => total + item.price * item.quantity, 0)
+  const roomCount = cartItems.reduce((total, item) => total + item.quantity, 0)
+  const guestCount = cartItems.reduce((total, item) => total + item.quantity * item.guests, 0)
+  const roomTotal = roomSubtotal * nights
+
+  return {
+    roomCount,
+    guestCount,
+    roomTotal,
+    grandTotal: roomTotal,
+  }
 }
 
 function getPageFromHash() {

@@ -21,7 +21,7 @@ export const roomTypes = [
     bedText: '1 single bed',
     image: budgetRoom,
     gallery: [budgetRoom, budgetRoomAlt],
-    summary: 'Lowest price room for one guest who needs a clean private room for the night.',
+    summary: 'Clean private room for a short budget stay, ideal for one guest.',
   },
   {
     id: 'standard-single',
@@ -34,7 +34,7 @@ export const roomTypes = [
     bedText: '1 wider single bed',
     image: standardRoom,
     gallery: [standardRoom, standardRoomAlt],
-    summary: 'More comfortable single room for one guest, with a private toilet and fan.',
+    summary: 'Comfortable single room with a private toilet and fan for a quieter stay.',
   },
   {
     id: 'double-bed',
@@ -47,7 +47,7 @@ export const roomTypes = [
     bedText: '1 double bed',
     image: doubleRoom,
     gallery: [doubleRoom, doubleRoomAlt],
-    summary: 'Simple double room for two guests, families, or couples on a budget.',
+    summary: 'Practical double room for couples, families, or two guests traveling together.',
   },
   {
     id: 'three-bed',
@@ -60,7 +60,7 @@ export const roomTypes = [
     bedText: '3 beds',
     image: tripleRoom,
     gallery: [tripleRoom, tripleRoomAlt],
-    summary: 'Useful room for a small group who want to stay together.',
+    summary: 'Convenient room for a small group that wants to stay together.',
   },
   {
     id: 'eight-bed',
@@ -73,7 +73,7 @@ export const roomTypes = [
     bedText: 'Up to 8 beds',
     image: groupRoom,
     gallery: [groupRoom, groupRoomAlt],
-    summary: 'Budget group room for larger travel groups and transit stays.',
+    summary: 'Budget-friendly group room for larger travel groups and transit stays.',
   },
 ]
 

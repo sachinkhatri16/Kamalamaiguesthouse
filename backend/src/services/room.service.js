@@ -1,9 +1,11 @@
 const { prisma } = require('../db')
-const { ACTIVE_BOOKING_STATUSES } = require('../constants/domain')
+const { AVAILABILITY_BOOKING_STATUSES } = require('../constants/domain')
+const { expirePendingBookings } = require('./pendingBookingExpiry.service')
 const { cleanRequired, cleanText, positiveInt } = require('../utils/sanitize')
 const { formatDateKey } = require('../utils/date')
 
 async function getAvailability(checkIn, checkOut) {
+  await expirePendingBookings()
   const rooms = await prisma.roomType.findMany({
     where: { active: true },
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -16,7 +18,7 @@ async function getAvailability(checkIn, checkOut) {
       prisma.booking.groupBy({
         by: ['roomTypeId'],
         where: {
-          status: { in: ACTIVE_BOOKING_STATUSES },
+          status: { in: AVAILABILITY_BOOKING_STATUSES },
           checkIn: { lt: checkOut },
           checkOut: { gt: checkIn },
         },

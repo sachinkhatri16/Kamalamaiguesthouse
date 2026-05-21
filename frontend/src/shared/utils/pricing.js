@@ -16,16 +16,12 @@ export function nightsBetween(checkIn, checkOut) {
   return Math.max(1, nights)
 }
 
-export function bookingTotal({ room, guests, nights, dinner, airport }) {
+export function bookingTotal({ room, nights }) {
   const roomTotal = room.price * nights
-  const dinnerTotal = dinner.included ? dinner.price * guests * nights : 0
-  const airportTotal = (airport.pickup ? airport.pickupPrice : 0) + (airport.drop ? airport.dropPrice : 0)
 
   return {
     roomTotal,
-    dinnerTotal,
-    airportTotal,
-    grandTotal: roomTotal + dinnerTotal + airportTotal,
+    grandTotal: roomTotal,
   }
 }
 

@@ -47,14 +47,7 @@ model Booking {
   checkIn         DateTime
   checkOut        DateTime
   nights          Int
-  dinnerIncluded  Boolean       @default(false)
-  dinnerType      String?
-  foodNote        String?
-  airportPickup   Boolean       @default(false)
-  airportDrop     Boolean       @default(false)
   roomTotal       Int           @default(0)
-  dinnerTotal     Int           @default(0)
-  airportTotal    Int           @default(0)
   grandTotal      Int           @default(0)
   status          BookingStatus @default(PENDING)
   source          String        @default("website")

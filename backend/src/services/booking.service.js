@@ -1,11 +1,10 @@
 const { prisma } = require('../db')
 const {
-  ACTIVE_BOOKING_STATUSES,
-  AIRPORT_PRICES,
   BOOKING_STATUSES,
-  DINNER_PRICES,
+  CANCELLABLE_BOOKING_STATUSES,
 } = require('../constants/domain')
 const { getAvailability } = require('./room.service')
+const { expirePendingBookings } = require('./pendingBookingExpiry.service')
 const httpError = require('../utils/httpError')
 const {
   cleanEnum,
@@ -15,8 +14,10 @@ const {
   positiveInt,
 } = require('../utils/sanitize')
 const { formatDateKey, nightsBetween, parseStayRange } = require('../utils/date')
+const { calculateRefundDetails } = require('../utils/refundPolicy')
 
 async function listBookings(options = {}) {
+  await expirePendingBookings()
   return prisma.booking.findMany({
     include: { roomType: true },
     orderBy: { createdAt: 'desc' },
@@ -25,6 +26,7 @@ async function listBookings(options = {}) {
 }
 
 async function getBookingById(id) {
+  await expirePendingBookings()
   const booking = await prisma.booking.findUnique({
     where: { id },
     include: { roomType: true },
@@ -52,12 +54,8 @@ async function createBooking(input, options = {}) {
 
   const status = cleanEnum(options.status || input.status || 'PENDING', BOOKING_STATUSES, 'Booking status')
   const nights = nightsBetween(checkIn, checkOut)
-  const dinnerType = cleanText(input.dinnerType, 40) || 'chicken'
-  const dinner = DINNER_PRICES[dinnerType] || DINNER_PRICES.chicken
-  const dinnerIncluded = Boolean(input.dinnerIncluded)
-  const airportPickup = Boolean(input.airportPickup)
-  const airportDrop = Boolean(input.airportDrop)
-  const totals = calculateTotals({ roomType, guests, nights, dinner, dinnerIncluded, airportPickup, airportDrop })
+  const totals = calculateTotals({ roomType, nights })
+  const specialRequests = cleanText(input.specialRequests ?? input.message, 1200)
 
   return prisma.booking.create({
     data: {
@@ -70,31 +68,93 @@ async function createBooking(input, options = {}) {
       checkIn,
       checkOut,
       nights,
-      dinnerIncluded,
-      dinnerType,
-      foodNote: cleanText(input.foodNote, 500),
-      airportPickup,
-      airportDrop,
       roomTotal: totals.roomTotal,
-      dinnerTotal: totals.dinnerTotal,
-      airportTotal: totals.airportTotal,
       grandTotal: totals.grandTotal,
       status,
       source: cleanText(options.source || input.source, 40) || 'website',
-      message: cleanText(input.message, 1200),
+      message: specialRequests,
       adminNote: cleanText(input.adminNote, 600),
     },
     include: { roomType: true },
   })
 }
 
+async function createCartBookings(input, options = {}) {
+  const items = normalizeBookingItems(input)
+  const { checkIn, checkOut } = parseStayRange(input.checkIn, input.checkOut)
+  const roomTypeIds = [...new Set(items.map((item) => item.roomTypeId))]
+  const roomTypes = await prisma.roomType.findMany({
+    where: {
+      id: { in: roomTypeIds },
+      active: true,
+    },
+  })
+  const roomTypesById = new Map(roomTypes.map((roomType) => [roomType.id, roomType]))
+  const availability = await getAvailability(checkIn, checkOut)
+  const availabilityById = new Map(availability.rooms.map((room) => [room.id, room]))
+  const requestedByRoomType = new Map()
+
+  for (const item of items) {
+    const roomType = roomTypesById.get(item.roomTypeId)
+    if (!roomType) throw httpError(404, 'Room type was not found.')
+    if (item.guests < roomType.minGuests || item.guests > roomType.capacity) {
+      throw httpError(409, `${roomType.name} accepts ${formatGuestRange(roomType)}.`)
+    }
+    requestedByRoomType.set(item.roomTypeId, (requestedByRoomType.get(item.roomTypeId) || 0) + item.quantity)
+  }
+
+  for (const [roomTypeId, quantity] of requestedByRoomType.entries()) {
+    const roomType = roomTypesById.get(roomTypeId)
+    const roomAvailability = availabilityById.get(roomTypeId)
+    if (!roomAvailability || roomAvailability.availableRooms < quantity) {
+      throw httpError(409, `${roomType.name} has only ${roomAvailability?.availableRooms || 0} room${roomAvailability?.availableRooms === 1 ? '' : 's'} available for the selected dates.`)
+    }
+  }
+
+  const totalRooms = items.reduce((total, item) => total + item.quantity, 0)
+  const cartSummary = items
+    .map((item) => {
+      const roomType = roomTypesById.get(item.roomTypeId)
+      return `${item.quantity} x ${roomType.name} (${item.guests} guest${item.guests === 1 ? '' : 's'} per room)`
+    })
+    .join('; ')
+  const bookings = []
+  let sequence = 1
+
+  for (const item of items) {
+    const roomType = roomTypesById.get(item.roomTypeId)
+    for (let count = 0; count < item.quantity; count += 1) {
+      bookings.push(await createBooking({
+        ...input,
+        roomTypeId: item.roomTypeId,
+        guests: item.guests,
+        specialRequests: buildCartSpecialRequests(input, cartSummary, roomType, sequence, totalRooms),
+      }, options))
+      sequence += 1
+    }
+  }
+
+  return bookings
+}
+
 async function updateBooking(id, input) {
-  const previousBooking = await prisma.booking.findUnique({ where: { id } })
+  await expirePendingBookings()
+  const previousBooking = await prisma.booking.findUnique({ where: { id }, include: { roomType: true } })
   if (!previousBooking) throw httpError(404, 'Booking was not found.')
 
   const data = {}
   if (input.status !== undefined) data.status = cleanEnum(input.status, BOOKING_STATUSES, 'Booking status')
   if (input.adminNote !== undefined) data.adminNote = cleanText(input.adminNote, 600)
+  if (data.status === 'CONFIRMED' && previousBooking.status !== 'CONFIRMED') {
+    if (previousBooking.status !== 'PENDING') {
+      throw httpError(409, 'Only pending bookings can be confirmed.')
+    }
+    const availability = await getAvailability(previousBooking.checkIn, previousBooking.checkOut)
+    const roomAvailability = availability.rooms.find((room) => room.id === previousBooking.roomTypeId)
+    if (!roomAvailability || roomAvailability.availableRooms < 1) {
+      throw httpError(409, `${previousBooking.roomType?.name || 'Room'} is already fully booked for those dates.`)
+    }
+  }
   if (input.status === 'CANCELLED') {
     data.cancelledAt = new Date()
     data.cancelReason = cleanText(input.cancelReason, 300) || 'Cancelled by admin'
@@ -114,12 +174,14 @@ async function updateBooking(id, input) {
 }
 
 async function cancelBooking(id, reason) {
+  await expirePendingBookings()
   const booking = await prisma.booking.findUnique({ where: { id }, include: { roomType: true } })
   if (!booking) throw httpError(404, 'Booking was not found.')
 
   if (booking.status === 'CANCELLED') return booking
 
-  return prisma.booking.update({
+  const refundDetails = calculateRefundDetails(booking)
+  const cancelled = await prisma.booking.update({
     where: { id },
     data: {
       status: 'CANCELLED',
@@ -128,9 +190,15 @@ async function cancelBooking(id, reason) {
     },
     include: { roomType: true },
   })
+
+  return {
+    ...cancelled,
+    refundDetails,
+  }
 }
 
 async function findBookingForGuest(reference, phone) {
+  await expirePendingBookings()
   const booking = await prisma.booking.findUnique({
     where: { reference: cleanRequired(reference, 'Reference', 120) },
     include: { roomType: true },
@@ -146,9 +214,11 @@ async function findBookingForGuest(reference, phone) {
 }
 
 async function findBookingForGuestDetails(input) {
+  await expirePendingBookings()
   const fullName = cleanRequired(input.fullName, 'Full name', 120).toLowerCase()
   const email = cleanRequired(input.email, 'Email', 180).toLowerCase()
   const phone = normalizePhone(input.phone)
+  const roomTypeId = cleanRequired(input.roomTypeId || input.roomId, 'Room type', 80)
 
   if (phone.length < 7 || phone.length > 15) {
     throw httpError(400, 'Phone number is required.')
@@ -157,7 +227,8 @@ async function findBookingForGuestDetails(input) {
   const matches = await prisma.booking.findMany({
     where: {
       email,
-      status: { in: ACTIVE_BOOKING_STATUSES },
+      roomTypeId,
+      status: { in: CANCELLABLE_BOOKING_STATUSES },
     },
     include: { roomType: true },
     orderBy: { createdAt: 'desc' },
@@ -170,7 +241,7 @@ async function findBookingForGuestDetails(input) {
   ))
 
   if (!booking) {
-    throw httpError(404, 'Active booking was not found for that name, email, and phone number.')
+    throw httpError(404, 'Active booking was not found for that name, email, phone number, and room type.')
   }
 
   return booking
@@ -183,15 +254,11 @@ async function makeReference(roomTypeId, phone, checkIn) {
   return existing ? `${base}-${existing + 1}` : base
 }
 
-function calculateTotals({ roomType, guests, nights, dinner, dinnerIncluded, airportPickup, airportDrop }) {
+function calculateTotals({ roomType, nights }) {
   const roomTotal = roomType.price * nights
-  const dinnerTotal = dinnerIncluded ? dinner.price * guests * nights : 0
-  const airportTotal = (airportPickup ? AIRPORT_PRICES.pickup : 0) + (airportDrop ? AIRPORT_PRICES.drop : 0)
   return {
     roomTotal,
-    dinnerTotal,
-    airportTotal,
-    grandTotal: roomTotal + dinnerTotal + airportTotal,
+    grandTotal: roomTotal,
   }
 }
 
@@ -202,9 +269,32 @@ function formatGuestRange(roomType) {
   return `${roomType.minGuests} to ${roomType.capacity} guests`
 }
 
+function normalizeBookingItems(input) {
+  if (!Array.isArray(input.items) || input.items.length < 1) {
+    return [{
+      roomTypeId: cleanRequired(input.roomTypeId || input.roomId, 'Room type', 80),
+      quantity: 1,
+      guests: positiveInt(input.guests || 1, 'Guests'),
+    }]
+  }
+
+  return input.items.map((item, index) => ({
+    roomTypeId: cleanRequired(item.roomTypeId || item.roomId, `Room type ${index + 1}`, 80),
+    quantity: positiveInt(item.quantity || 1, `Room quantity ${index + 1}`),
+    guests: positiveInt(item.guests || 1, `Guests ${index + 1}`),
+  }))
+}
+
+function buildCartSpecialRequests(input, cartSummary, roomType, sequence, totalRooms) {
+  const guestRequest = cleanText(input.specialRequests ?? input.message, 800)
+  const cartNote = `Booking cart: ${cartSummary}. Room ${sequence} of ${totalRooms}: ${roomType.name}.`
+  return [guestRequest, cartNote].filter(Boolean).join('\n\n')
+}
+
 module.exports = {
   cancelBooking,
   createBooking,
+  createCartBookings,
   findBookingForGuest,
   findBookingForGuestDetails,
   getBookingById,

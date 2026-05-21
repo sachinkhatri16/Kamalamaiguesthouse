@@ -1,23 +1,33 @@
 const {
   cancelBooking,
   createBooking,
+  createCartBookings,
   findBookingForGuest,
   findBookingForGuestDetails,
 } = require('../../services/booking.service')
 const { sendNotificationSafe } = require('../../services/notification.service')
 const {
   notifyBookingCancelled,
-  notifyBookingConfirmed,
+  notifyBookingPaymentPending,
 } = require('../../notifications')
 const { serializeBooking } = require('../../serializers/booking.serializer')
 
 async function createWebsiteBooking(req, res) {
-  const booking = await createBooking(req.body, { source: 'website', status: 'CONFIRMED' })
-  await sendNotificationSafe(
-    () => notifyBookingConfirmed(booking),
-    `Booking confirmation notification failed for ${booking.reference}`,
-  )
-  res.status(201).json({ booking: serializeBooking(booking) })
+  const bookings = Array.isArray(req.body.items)
+    ? await createCartBookings(req.body, { source: 'website', status: 'PENDING' })
+    : [await createBooking(req.body, { source: 'website', status: 'PENDING' })]
+
+  for (const booking of bookings) {
+    await sendNotificationSafe(
+      () => notifyBookingPaymentPending(booking),
+      `Booking payment pending notification failed for ${booking.reference}`,
+    )
+  }
+
+  res.status(201).json({
+    booking: serializeBooking(bookings[0]),
+    bookings: bookings.map(serializeBooking),
+  })
 }
 
 async function cancelBookingFromDetails(req, res) {

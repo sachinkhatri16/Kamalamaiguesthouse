@@ -5,6 +5,7 @@ const {
   buildInquiryTelegramMessage,
   notifyBookingCancelled,
   notifyBookingConfirmed,
+  notifyBookingPaymentPending,
   notifyInquiryReceived,
   sendTelegramMessage,
 } = require('../src/notifications')
@@ -21,14 +22,10 @@ const booking = {
   checkOut: new Date('2026-05-17T12:00:00.000Z'),
   guests: 2,
   nights: 1,
-  dinnerIncluded: true,
-  dinnerType: 'chicken',
-  airportPickup: true,
-  airportDrop: false,
-  grandTotal: 1949,
+  grandTotal: 799,
 }
 
-test('buildBookingTelegramMessage includes booking, food, airport, and total details', () => {
+test('buildBookingTelegramMessage includes booking and total details', () => {
   const message = buildBookingTelegramMessage(booking, 'confirmed')
 
   assert.match(message, /Booking confirmed/)
@@ -36,9 +33,9 @@ test('buildBookingTelegramMessage includes booking, food, airport, and total det
   assert.match(message, /Ram Guest/)
   assert.match(message, /ram@example\.com/)
   assert.match(message, /Budget Single/)
-  assert.match(message, /Chicken khana/)
-  assert.match(message, /Airport pickup/)
-  assert.match(message, /NPR 1949/)
+  assert.doesNotMatch(message, /Food/)
+  assert.doesNotMatch(message, /Airport/)
+  assert.match(message, /NPR 799/)
 })
 
 test('buildBookingTelegramMessage includes cancellation reason when present', () => {
@@ -50,6 +47,26 @@ test('buildBookingTelegramMessage includes cancellation reason when present', ()
 
   assert.match(message, /Booking cancelled/)
   assert.match(message, /Cancel reason: Customer cancelled/)
+})
+
+test('buildBookingTelegramMessage includes special requests when present', () => {
+  const message = buildBookingTelegramMessage({
+    ...booking,
+    specialRequests: 'Early check-in and quiet room please',
+  }, 'confirmed')
+
+  assert.match(message, /Special requests: Early check-in and quiet room please/)
+})
+
+test('buildBookingTelegramMessage includes refund details when present', () => {
+  const message = buildBookingTelegramMessage({
+    ...booking,
+    status: 'CANCELLED',
+    cancelReason: 'Customer cancelled',
+    refundDetails: { refundPercent: 75, refundAmount: 599 },
+  }, 'cancelled')
+
+  assert.match(message, /Refund: 75% \(NPR 599\)/)
 })
 
 test('buildInquiryTelegramMessage creates admin inquiry alert', () => {
@@ -112,6 +129,22 @@ test('notifyBookingConfirmed sends one Telegram notification', async () => {
   assert.equal(calls.length, 1)
   assert.equal(calls[0].url, 'https://api.telegram.org/bottoken-value/sendMessage')
   assert.match(calls[0].options.body, /Booking confirmed/)
+})
+
+test('notifyBookingPaymentPending sends one Telegram notification', async () => {
+  const calls = []
+  await notifyBookingPaymentPending({ ...booking, status: 'PENDING' }, {
+    env: notificationEnv(),
+    fetch: async (url, options) => {
+      calls.push({ url, options })
+      return { ok: true, json: async () => ({ ok: true }) }
+    },
+  })
+
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, 'https://api.telegram.org/bottoken-value/sendMessage')
+  assert.match(calls[0].options.body, /Booking payment pending/)
+  assert.match(calls[0].options.body, /Status: PENDING/)
 })
 
 test('notifyBookingCancelled sends cancellation notification', async () => {

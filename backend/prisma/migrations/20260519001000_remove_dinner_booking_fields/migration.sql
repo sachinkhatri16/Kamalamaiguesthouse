@@ -1,0 +1,3 @@
+ALTER TABLE "Booking" DROP COLUMN IF EXISTS "dinnerIncluded";
+ALTER TABLE "Booking" DROP COLUMN IF EXISTS "dinnerType";
+ALTER TABLE "Booking" DROP COLUMN IF EXISTS "dinnerTotal";
