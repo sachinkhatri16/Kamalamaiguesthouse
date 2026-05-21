@@ -1364,7 +1364,7 @@ function BookingCartPanel({
         <div className="booking-cart-success">
           <p>Payment required to reserve your room.</p>
           <span>
-            {preparedBooking.bookings?.length > 1 ? 'References' : 'Reference'}: {preparedBooking.reference}. Your request has been sent to the hotel. A room is reserved only after payment is completed and verified by the hotel. Please complete payment within 4 hours, otherwise the request will be automatically cancelled.
+            {preparedBooking.bookings?.length > 1 ? 'References' : 'Reference'}: {preparedBooking.reference}. Your request has been sent to the hotel. A room is reserved only after payment is completed and verified by the hotel. Please complete payment within 1 hour, otherwise the request will be automatically cancelled.
           </span>
           <span>
             The staff will confirm the booking manually after payment verification.

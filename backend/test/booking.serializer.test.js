@@ -84,6 +84,6 @@ test('serializeBooking exposes pending confirmation expiry details', () => {
     updatedAt: new Date('2026-05-20T08:30:00.000Z'),
   })
 
-  assert.equal(booking.pendingExpiresAt, '2026-05-20T12:30:00.000Z')
-  assert.equal(booking.pendingConfirmationWindowHours, 4)
+  assert.equal(booking.pendingExpiresAt, '2026-05-20T09:30:00.000Z')
+  assert.equal(booking.pendingConfirmationWindowHours, 1)
 })

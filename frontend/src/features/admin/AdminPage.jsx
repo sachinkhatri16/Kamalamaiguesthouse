@@ -396,7 +396,7 @@ function BookingsTable({ bookings, compact = false, now, onStatusChange }) {
     <div className="admin-panel admin-table-panel">
       <PanelTitle
         title={compact ? 'Recent online bookings' : 'Online bookings'}
-        text={compact ? 'Latest website booking requests and customer cancellations.' : 'Website bookings wait for admin confirmation. Unconfirmed requests auto-cancel after 4 hours.'}
+        text={compact ? 'Latest website booking requests and customer cancellations.' : 'Website bookings wait for admin confirmation. Unconfirmed requests auto-cancel after 1 hour.'}
       />
       <div className="admin-table-wrap">
         <table className="admin-table">

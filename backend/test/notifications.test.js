@@ -1,11 +1,13 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const {
+  buildBookingBatchTelegramMessage,
   buildBookingTelegramMessage,
   buildInquiryTelegramMessage,
   notifyBookingCancelled,
   notifyBookingConfirmed,
   notifyBookingPaymentPending,
+  notifyBookingsPaymentPending,
   notifyInquiryReceived,
   sendTelegramMessage,
 } = require('../src/notifications')
@@ -67,6 +69,23 @@ test('buildBookingTelegramMessage includes refund details when present', () => {
   }, 'cancelled')
 
   assert.match(message, /Refund: 75% \(NPR 599\)/)
+})
+
+test('buildBookingBatchTelegramMessage summarizes multiple bookings', () => {
+  const message = buildBookingBatchTelegramMessage([
+    { ...booking, reference: 'KGH-BUDGET-20260516-1846', status: 'PENDING', message: 'Quiet room\n\nBooking cart: 3 x Budget Single.' },
+    { ...booking, reference: 'KGH-BUDGET-20260516-1846-2', status: 'PENDING' },
+    { ...booking, reference: 'KGH-DELUXE-20260516-1846', roomTypeId: 'deluxe', roomType: { name: 'Deluxe Double' }, guests: 3, grandTotal: 1499, status: 'PENDING' },
+  ], 'payment pending')
+
+  assert.match(message, /Booking payment pending/)
+  assert.match(message, /References: KGH-BUDGET-20260516-1846, KGH-BUDGET-20260516-1846-2, KGH-DELUXE-20260516-1846/)
+  assert.match(message, /Rooms: 3/)
+  assert.match(message, /- 2 x Budget Single \(2 guests per room, NPR 1598\)/)
+  assert.match(message, /- 1 x Deluxe Double \(3 guests per room, NPR 1499\)/)
+  assert.match(message, /Total: NPR 3097/)
+  assert.match(message, /Special requests: Quiet room/)
+  assert.doesNotMatch(message, /Booking cart:/)
 })
 
 test('buildInquiryTelegramMessage creates admin inquiry alert', () => {
@@ -145,6 +164,25 @@ test('notifyBookingPaymentPending sends one Telegram notification', async () => 
   assert.equal(calls[0].url, 'https://api.telegram.org/bottoken-value/sendMessage')
   assert.match(calls[0].options.body, /Booking payment pending/)
   assert.match(calls[0].options.body, /Status: PENDING/)
+})
+
+test('notifyBookingsPaymentPending sends one Telegram notification for multiple bookings', async () => {
+  const calls = []
+  await notifyBookingsPaymentPending([
+    { ...booking, reference: 'KGH-BUDGET-20260516-1846', status: 'PENDING' },
+    { ...booking, reference: 'KGH-BUDGET-20260516-1846-2', status: 'PENDING' },
+    { ...booking, reference: 'KGH-BUDGET-20260516-1846-3', status: 'PENDING' },
+  ], {
+    env: notificationEnv(),
+    fetch: async (url, options) => {
+      calls.push({ url, options })
+      return { ok: true, json: async () => ({ ok: true }) }
+    },
+  })
+
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, 'https://api.telegram.org/bottoken-value/sendMessage')
+  assert.match(calls[0].options.body, /References: KGH-BUDGET-20260516-1846, KGH-BUDGET-20260516-1846-2, KGH-BUDGET-20260516-1846-3/)
 })
 
 test('notifyBookingCancelled sends cancellation notification', async () => {
