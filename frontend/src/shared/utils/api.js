@@ -174,5 +174,8 @@ function buildApiUrl(path) {
     throw new Error('VITE_API_URL is not configured.')
   }
 
-  return `${API_URL.replace(/\/$/, '')}${path}`
+  const baseUrl = API_URL.replace(/\/+$/, '')
+  const apiBaseUrl = baseUrl.endsWith('/api') ? baseUrl : `${baseUrl}/api`
+  const apiPath = path.startsWith('/') ? path : `/${path}`
+  return `${apiBaseUrl}${apiPath}`
 }
