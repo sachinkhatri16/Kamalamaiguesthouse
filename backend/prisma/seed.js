@@ -64,38 +64,31 @@ const roomTypes = [
 async function main() {
     logger.info('Start seeding...');
 
-    // Seed administrative users only in non-production environments
-    if (process.env.NODE_ENV !== 'production') {
-        const admin = [];
-        if (process.env.ADMIN_1_EMAIL && process.env.ADMIN_1_PASSWORD) {
-            admin.push({ email: process.env.ADMIN_1_EMAIL, password: process.env.ADMIN_1_PASSWORD });
-        }
-        if (process.env.ADMIN_2_EMAIL && process.env.ADMIN_2_PASSWORD) {
-            admin.push({ email: process.env.ADMIN_2_EMAIL, password: process.env.ADMIN_2_PASSWORD });
-        }
+    const adminSeeds = [
+        { email: process.env.ADMIN_1_EMAIL, password: process.env.ADMIN_1_PASSWORD },
+        { email: process.env.ADMIN_2_EMAIL, password: process.env.ADMIN_2_PASSWORD },
+    ].filter((admin) => admin.email && admin.password);
 
-        if (admin.length > 0) {
-            logger.info('Seeding administrative users...');
-            for (const adminData of admin) {
-                // Hash the password securely
-                const hashedPassword = await bcrypt.hash(adminData.password, 10);
+    if (adminSeeds.length > 0) {
+        logger.info('Seeding administrative users...');
+        for (const adminData of adminSeeds) {
+            const email = adminData.email.trim().toLowerCase();
+            const hashedPassword = await bcrypt.hash(adminData.password, 10);
 
-                // Upsert checks if the email exists. If yes, it skips. If no, it creates it.
-                const seededAdmin = await prisma.admin.upsert({
-                    where: { email: adminData.email },
-                    update: {},
-                    create: {
-                        email: adminData.email,
-                        password: hashedPassword,
-                    },
-                });
-                logger.info(`Admin seeded successfully: ${seededAdmin.email}`);
-            }
-        } else {
-            logger.warn('No administrative seed credentials found in environment variables. Skipping admin seeding.');
+            const seededAdmin = await prisma.admin.upsert({
+                where: { email },
+                update: {
+                    password: hashedPassword,
+                },
+                create: {
+                    email,
+                    password: hashedPassword,
+                },
+            });
+            logger.info(`Admin seeded successfully: ${seededAdmin.email}`);
         }
     } else {
-        logger.info('Production environment detected. Skipping administrative seeding phase.');
+        logger.warn('No administrative seed credentials found in environment variables. Skipping admin seeding.');
     }
 
     for (const room of roomTypes) {
