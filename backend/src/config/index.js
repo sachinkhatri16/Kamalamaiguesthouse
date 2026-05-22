@@ -10,7 +10,7 @@ module.exports = {
   isProduction: nodeEnv === 'production',
   jwtSecret: process.env.JWT_SECRET || '',
   logLevel: process.env.LOG_LEVEL || 'info',
-  port: Number(process.env.PORT || 4000),
+  port: Number(process.env.PORT || 5000),
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
 }

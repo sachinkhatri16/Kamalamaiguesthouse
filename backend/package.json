@@ -1,19 +1,28 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Kamalamaiguesthouse backend API",
+  "main": "src/server.js",
   "scripts": {
     "dev": "node src/server.js",
     "start": "node src/server.js",
+    "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:studio": "prisma studio",
     "seed": "prisma db seed",
     "notifications:check": "node scripts/check-notifications.js",
     "test": "node scripts/check-syntax.js && node --test --experimental-test-coverage"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "pern",
+    "express",
+    "postgres",
+    "prisma",
+    "hotel-booking"
+  ],
+  "author": "Sachin Khatri",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
@@ -41,5 +50,9 @@
   },
   "prisma": {
     "seed": "node prisma/seed.js"
+  },
+  "engines": {
+    "node": "22.x",
+    "npm": "10.x"
   }
 }

@@ -4,7 +4,7 @@ export const siteInfo = {
   location: 'Near New Bus Park, Kathmandu',
   phone: '+977 9851211297',
   phoneNumbers: ['+977 9851211297', '+977 9847698009'],
-  whatsappNumber: '+9779764801846',
+  whatsappNumber: '+977 9851211297',
   email: 'kamalamaiguesthouse@gmail.com',
   address: 'Near New Bus Park, Kathmandu, Nepal',
   mapUrl: 'https://maps.app.goo.gl/GZpeVLBNwEy6bTDR9',
