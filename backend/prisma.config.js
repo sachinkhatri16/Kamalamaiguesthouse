@@ -1,5 +1,6 @@
 require("dotenv").config();
-const { defineConfig } = require("@prisma/config");
+
+const { defineConfig } = require("prisma/config");
 
 module.exports = defineConfig({
   schema: "prisma/schema.prisma",
@@ -8,6 +9,6 @@ module.exports = defineConfig({
     seed: "node prisma/seed.js",
   },
   datasource: {
-    url: process.env.DATABASE_URL, // reads from .env
+    url: process.env.DATABASE_URL,
   },
 });
