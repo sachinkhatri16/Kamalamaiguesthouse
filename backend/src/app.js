@@ -12,7 +12,6 @@ const allowedOrigins = [
   'http://localhost:5173',
   'https://kamalamaiguesthouse.tech',
   'https://www.kamalamaiguesthouse.tech',
-  'https://kamalamaiguesthouse.pages.dev',
 ]
 
 app.disable('etag')
