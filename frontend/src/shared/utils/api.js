@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
+const API_URL = import.meta.env.VITE_API_URL
 const ADMIN_TOKEN_KEY = 'kamalamai-admin-token'
 
 export function getAdminToken() {
@@ -149,7 +149,7 @@ async function apiRequest(path, options = {}) {
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await fetch(buildApiUrl(path), {
       method: options.method || 'GET',
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -167,4 +167,12 @@ async function apiRequest(path, options = {}) {
     if (!options.quiet) throw error
     return null
   }
+}
+
+function buildApiUrl(path) {
+  if (!API_URL) {
+    throw new Error('VITE_API_URL is not configured.')
+  }
+
+  return `${API_URL.replace(/\/$/, '')}${path}`
 }
