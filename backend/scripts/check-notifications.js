@@ -1,18 +1,19 @@
 require('dotenv').config()
+const logger = require('../src/utils/logger')
 
 async function main() {
   const telegramToken = process.env.TELEGRAM_BOT_TOKEN || ''
   const telegramChatId = process.env.TELEGRAM_CHAT_ID || ''
 
   if (!telegramToken) {
-    console.log('TELEGRAM: missing TELEGRAM_BOT_TOKEN')
+    logger.warn('TELEGRAM: missing TELEGRAM_BOT_TOKEN')
     return
   }
 
   const me = await fetch(`https://api.telegram.org/bot${telegramToken}/getMe`)
-  console.log(`TELEGRAM TOKEN: ${me.ok ? 'ok' : `failed ${me.status}`}`)
+  logger.info(`TELEGRAM TOKEN: ${me.ok ? 'ok' : `failed ${me.status}`}`)
   if (!me.ok) {
-    console.log(await safeResponseText(me))
+    logger.error(await safeResponseText(me))
     return
   }
 
@@ -26,16 +27,16 @@ async function main() {
         text: 'Kamalamai notification test',
       }),
     })
-    console.log(`TELEGRAM CHAT ID: configured`)
-    console.log(`TELEGRAM TEST MESSAGE: ${testMessage.ok ? 'ok' : `failed ${testMessage.status}`}`)
-    if (!testMessage.ok) console.log(await safeResponseText(testMessage))
+    logger.info(`TELEGRAM CHAT ID: configured`)
+    logger.info(`TELEGRAM TEST MESSAGE: ${testMessage.ok ? 'ok' : `failed ${testMessage.status}`}`)
+    if (!testMessage.ok) logger.error(await safeResponseText(testMessage))
     return
   }
 
   const updates = await fetch(`https://api.telegram.org/bot${telegramToken}/getUpdates`)
   if (!updates.ok) {
-    console.log(`TELEGRAM UPDATES: failed ${updates.status}`)
-    console.log(await safeResponseText(updates))
+    logger.error(`TELEGRAM UPDATES: failed ${updates.status}`)
+    logger.error(await safeResponseText(updates))
     return
   }
 
@@ -47,12 +48,12 @@ async function main() {
   }
 
   if (!chats.size) {
-    console.log('TELEGRAM CHAT: no chat id found. Send one message to the bot, then run this again.')
+    logger.warn('TELEGRAM CHAT: no chat id found. Send one message to the bot, then run this again.')
     return
   }
 
   for (const [id, name] of chats) {
-    console.log(`TELEGRAM_CHAT_ID=${id} (${name})`)
+    logger.info(`TELEGRAM_CHAT_ID=${id} (${name})`)
   }
 }
 
@@ -62,6 +63,7 @@ async function safeResponseText(response) {
 }
 
 main().catch((error) => {
-  console.error(error.message)
+  logger.error(error)
   process.exit(1)
 })
+

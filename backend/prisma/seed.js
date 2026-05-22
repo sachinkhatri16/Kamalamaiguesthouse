@@ -62,28 +62,40 @@ const roomTypes = [
 ];
 
 async function main() {
-    const admin = [
-        // Define your two admin accounts here
-        { email: 'sachin0316@gmail.com', password: '1928374650@Asd'},
-        { email: 'khatrisachin231@gmail.com', password: "Ninja_hattori@1"}
-    ];
-
     logger.info('Start seeding...');
 
-    for (const adminData of admin) {
-        // Hash the password securely
-        const hashedPassword = await bcrypt.hash(adminData.password, 10);
+    // Seed administrative users only in non-production environments
+    if (process.env.NODE_ENV !== 'production') {
+        const admin = [];
+        if (process.env.ADMIN_1_EMAIL && process.env.ADMIN_1_PASSWORD) {
+            admin.push({ email: process.env.ADMIN_1_EMAIL, password: process.env.ADMIN_1_PASSWORD });
+        }
+        if (process.env.ADMIN_2_EMAIL && process.env.ADMIN_2_PASSWORD) {
+            admin.push({ email: process.env.ADMIN_2_EMAIL, password: process.env.ADMIN_2_PASSWORD });
+        }
 
-        //Upsert checks if the email exitst. if yes, it skips. If no, it creates it.
-        const admin = await prisma.admin.upsert({
-            where: { email: adminData.email },
-            update: {},
-            create: {
-                email: adminData.email,
-                password: hashedPassword,
-            },
-        });
-        logger.info(`Admin seeded successfully: ${admin.email}`);
+        if (admin.length > 0) {
+            logger.info('Seeding administrative users...');
+            for (const adminData of admin) {
+                // Hash the password securely
+                const hashedPassword = await bcrypt.hash(adminData.password, 10);
+
+                // Upsert checks if the email exists. If yes, it skips. If no, it creates it.
+                const seededAdmin = await prisma.admin.upsert({
+                    where: { email: adminData.email },
+                    update: {},
+                    create: {
+                        email: adminData.email,
+                        password: hashedPassword,
+                    },
+                });
+                logger.info(`Admin seeded successfully: ${seededAdmin.email}`);
+            }
+        } else {
+            logger.warn('No administrative seed credentials found in environment variables. Skipping admin seeding.');
+        }
+    } else {
+        logger.info('Production environment detected. Skipping administrative seeding phase.');
     }
 
     for (const room of roomTypes) {
@@ -100,11 +112,10 @@ async function main() {
 
 main()
 .catch((e) => {
-    console.error(e);
+    logger.error(e);
     process.exit(1);
 })
 .finally(async () => {
     await prisma.$disconnect();
     await pool.end();
 });
-

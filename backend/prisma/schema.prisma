@@ -22,6 +22,7 @@ model RoomType {
   id           String      @id
   name         String
   totalRooms   Int
+  // Stored as flat integer representing whole currency units (Nepalese Rupees - NPR)
   price        Int
   minGuests    Int         @default(1)
   capacity     Int
@@ -47,7 +48,9 @@ model Booking {
   checkIn         DateTime
   checkOut        DateTime
   nights          Int
+  // Stored as flat integer representing whole currency units (Nepalese Rupees - NPR)
   roomTotal       Int           @default(0)
+  // Stored as flat integer representing whole currency units (Nepalese Rupees - NPR)
   grandTotal      Int           @default(0)
   status          BookingStatus @default(PENDING)
   source          String        @default("website")
@@ -58,6 +61,7 @@ model Booking {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
+  @@index([roomTypeId])
   @@index([roomTypeId, checkIn, checkOut, status])
   @@index([createdAt])
 }
@@ -102,6 +106,7 @@ model RoomBlock {
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt
 
+  @@index([roomTypeId])
   @@index([roomTypeId, checkIn, checkOut, status])
   @@index([createdAt])
 }
