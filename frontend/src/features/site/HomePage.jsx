@@ -27,7 +27,7 @@ import {
 } from 'lucide-react'
 import logo from '../../assets/kamalamai-logo.png'
 import buildingFrontImage from '../../assets/WhatsApp Image 2026-05-21 at 5.20.13 PM.jpeg'
-import counterImage from '../../assets/20260510_180341.jpg'
+import homeAboutImage from '../../assets/20260510_191137.jpg'
 import inquiryImage from '../../assets/20260510_191136.jpg'
 import siddharthaBankQr from '../../assets/qr_busines/WhatsApp Image 2026-05-19 at 5.53.28 PM.jpeg'
 import businessQr from '../../assets/qr_busines/WhatsApp Image 2026-05-19 at 5.53.29 PM.jpeg'
@@ -665,7 +665,7 @@ function HomeLanding({ onNavigate }) {
             transition={{ duration: 0.45 }}
             className="overflow-hidden rounded-md"
           >
-            <img className="aspect-[4/3] w-full object-cover" src={counterImage} alt="Reception desk at Kamalamai Guest House" />
+            <img className="aspect-[4/3] w-full object-cover" src={homeAboutImage} alt="Reception desk at Kamalamai Guest House" />
           </motion.div>
           <motion.div
             initial="hidden"
@@ -1502,7 +1502,7 @@ function ServicesPage({ onNavigate }) {
           </div>
         </div>
 
-        <img className="aspect-[4/3] w-full rounded-md object-cover" src={counterImage} alt="Drinks counter at Kamalamai Guest House" />
+        <img className="aspect-[4/3] w-full rounded-md object-cover" src={homeAboutImage} alt="Reception desk at Kamalamai Guest House" />
       </div>
     </section>
   )
