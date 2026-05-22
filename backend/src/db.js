@@ -1,10 +1,24 @@
-const { PrismaClient } = require('@prisma/client')
-const { Pool } = require('pg')
-const { PrismaPg } = require('@prisma/adapter-pg')
-const config = require('./config')
+const { PrismaClient } = require("@prisma/client");
+const { Pool } = require("pg");
+const { PrismaPg } = require("@prisma/adapter-pg");
+const config = require("./config");
 
-const pool = new Pool({ connectionString: config.databaseUrl })
-const adapter = new PrismaPg(pool)
-const prisma = new PrismaClient({ adapter })
+if (!config.databaseUrl) {
+  throw new Error("DATABASE_URL is not set");
+}
 
-module.exports = { prisma, pool }
+const pool = new Pool({
+  connectionString: config.databaseUrl,
+  ssl:
+    process.env.NODE_ENV === "production"
+      ? { rejectUnauthorized: false }
+      : false,
+});
+
+const adapter = new PrismaPg(pool);
+
+const prisma = new PrismaClient({
+  adapter,
+});
+
+module.exports = { prisma, pool };
