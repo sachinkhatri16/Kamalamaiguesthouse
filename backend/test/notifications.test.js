@@ -9,6 +9,7 @@ const {
   notifyBookingPaymentPending,
   notifyBookingsPaymentPending,
   notifyInquiryReceived,
+  sendDiscordMessage,
   sendTelegramMessage,
 } = require('../src/notifications')
 
@@ -135,7 +136,40 @@ test('sendTelegramMessage throws when Telegram rejects the request', async () =>
   )
 })
 
-test('notifyBookingConfirmed sends one Telegram notification', async () => {
+test('sendDiscordMessage skips without webhook URL', async () => {
+  const result = await sendDiscordMessage('Hello', { env: {} })
+
+  assert.equal(result.skipped, true)
+  assert.equal(result.reason, 'Discord webhook URL missing')
+})
+
+test('sendDiscordMessage posts to Discord when configured', async () => {
+  const calls = []
+  const result = await sendDiscordMessage('Hello admin', {
+    env: notificationEnv(),
+    fetch: async (url, options) => {
+      calls.push({ url, options })
+      return { ok: true, json: async () => ({ ok: true }) }
+    },
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(calls[0].url, 'https://discord.test/webhook')
+  assert.match(calls[0].options.body, /Hello admin/)
+  assert.match(calls[0].options.body, /allowed_mentions/)
+})
+
+test('sendDiscordMessage throws when Discord rejects the request', async () => {
+  await assert.rejects(
+    sendDiscordMessage('Hello admin', {
+      env: notificationEnv(),
+      fetch: async () => ({ ok: false, status: 400, text: async () => 'bad content' }),
+    }),
+    /Discord message failed with 400: bad content/,
+  )
+})
+
+test('notifyBookingConfirmed sends Telegram and Discord notifications', async () => {
   const calls = []
   await notifyBookingConfirmed(booking, {
     env: notificationEnv(),
@@ -145,12 +179,14 @@ test('notifyBookingConfirmed sends one Telegram notification', async () => {
     },
   })
 
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 2)
   assert.equal(calls[0].url, 'https://api.telegram.org/bottoken-value/sendMessage')
   assert.match(calls[0].options.body, /Booking confirmed/)
+  assert.equal(calls[1].url, 'https://discord.test/webhook')
+  assert.match(calls[1].options.body, /Booking confirmed/)
 })
 
-test('notifyBookingPaymentPending sends one Telegram notification', async () => {
+test('notifyBookingPaymentPending sends Telegram and Discord notifications', async () => {
   const calls = []
   await notifyBookingPaymentPending({ ...booking, status: 'PENDING' }, {
     env: notificationEnv(),
@@ -160,13 +196,16 @@ test('notifyBookingPaymentPending sends one Telegram notification', async () => 
     },
   })
 
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 2)
   assert.equal(calls[0].url, 'https://api.telegram.org/bottoken-value/sendMessage')
   assert.match(calls[0].options.body, /Booking payment pending/)
   assert.match(calls[0].options.body, /Status: PENDING/)
+  assert.equal(calls[1].url, 'https://discord.test/webhook')
+  assert.match(calls[1].options.body, /Booking payment pending/)
+  assert.match(calls[1].options.body, /Status: PENDING/)
 })
 
-test('notifyBookingsPaymentPending sends one Telegram notification for multiple bookings', async () => {
+test('notifyBookingsPaymentPending sends Telegram and Discord notifications for multiple bookings', async () => {
   const calls = []
   await notifyBookingsPaymentPending([
     { ...booking, reference: 'KGH-BUDGET-20260516-1846', status: 'PENDING' },
@@ -180,12 +219,14 @@ test('notifyBookingsPaymentPending sends one Telegram notification for multiple 
     },
   })
 
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 2)
   assert.equal(calls[0].url, 'https://api.telegram.org/bottoken-value/sendMessage')
   assert.match(calls[0].options.body, /References: KGH-BUDGET-20260516-1846, KGH-BUDGET-20260516-1846-2, KGH-BUDGET-20260516-1846-3/)
+  assert.equal(calls[1].url, 'https://discord.test/webhook')
+  assert.match(calls[1].options.body, /References: KGH-BUDGET-20260516-1846, KGH-BUDGET-20260516-1846-2, KGH-BUDGET-20260516-1846-3/)
 })
 
-test('notifyBookingCancelled sends cancellation notification', async () => {
+test('notifyBookingCancelled sends cancellation notifications', async () => {
   const calls = []
   await notifyBookingCancelled({ ...booking, status: 'CANCELLED', cancelReason: 'Prank booking' }, {
     env: notificationEnv(),
@@ -195,12 +236,15 @@ test('notifyBookingCancelled sends cancellation notification', async () => {
     },
   })
 
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 2)
   assert.match(calls[0].options.body, /Booking cancelled/)
   assert.match(calls[0].options.body, /Prank booking/)
+  assert.equal(calls[1].url, 'https://discord.test/webhook')
+  assert.match(calls[1].options.body, /Booking cancelled/)
+  assert.match(calls[1].options.body, /Prank booking/)
 })
 
-test('notifyInquiryReceived sends inquiry notification', async () => {
+test('notifyInquiryReceived sends inquiry notifications', async () => {
   const calls = []
   await notifyInquiryReceived({
     id: 9,
@@ -216,13 +260,17 @@ test('notifyInquiryReceived sends inquiry notification', async () => {
     },
   })
 
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 2)
   assert.match(calls[0].options.body, /New inquiry/)
   assert.match(calls[0].options.body, /Room available/)
+  assert.equal(calls[1].url, 'https://discord.test/webhook')
+  assert.match(calls[1].options.body, /New inquiry/)
+  assert.match(calls[1].options.body, /Room available/)
 })
 
 function notificationEnv() {
   return {
+    DISCORD_WEBHOOK_URL: 'https://discord.test/webhook',
     TELEGRAM_BOT_TOKEN: 'token-value',
     TELEGRAM_CHAT_ID: '12345',
   }

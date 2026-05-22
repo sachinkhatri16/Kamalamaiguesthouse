@@ -4,15 +4,11 @@ const { BOOKING_CONFIRMATION_WINDOW_LABEL } = require('./constants/domain')
 const TELEGRAM_API_BASE = 'https://api.telegram.org'
 
 async function notifyBookingConfirmed(booking, options = {}) {
-  return Promise.all([
-    sendTelegramMessage(buildBookingTelegramMessage(booking, 'confirmed'), options),
-  ])
+  return sendNotificationMessage(buildBookingTelegramMessage(booking, 'confirmed'), options)
 }
 
 async function notifyBookingPaymentPending(booking, options = {}) {
-  return Promise.all([
-    sendTelegramMessage(buildBookingTelegramMessage(booking, 'payment pending'), options),
-  ])
+  return sendNotificationMessage(buildBookingTelegramMessage(booking, 'payment pending'), options)
 }
 
 async function notifyBookingsPaymentPending(bookings, options = {}) {
@@ -20,20 +16,21 @@ async function notifyBookingsPaymentPending(bookings, options = {}) {
   if (bookingList.length < 1) return []
   if (bookingList.length === 1) return notifyBookingPaymentPending(bookingList[0], options)
 
-  return Promise.all([
-    sendTelegramMessage(buildBookingBatchTelegramMessage(bookingList, 'payment pending'), options),
-  ])
+  return sendNotificationMessage(buildBookingBatchTelegramMessage(bookingList, 'payment pending'), options)
 }
 
 async function notifyBookingCancelled(booking, options = {}) {
-  return Promise.all([
-    sendTelegramMessage(buildBookingTelegramMessage(booking, 'cancelled'), options),
-  ])
+  return sendNotificationMessage(buildBookingTelegramMessage(booking, 'cancelled'), options)
 }
 
 async function notifyInquiryReceived(inquiry, options = {}) {
+  return sendNotificationMessage(buildInquiryTelegramMessage(inquiry), options)
+}
+
+async function sendNotificationMessage(text, options = {}) {
   return Promise.all([
-    sendTelegramMessage(buildInquiryTelegramMessage(inquiry), options),
+    sendTelegramMessage(text, options),
+    sendDiscordMessage(text, options),
   ])
 }
 
@@ -57,6 +54,29 @@ async function sendTelegramMessage(text, options = {}) {
   if (!response.ok) {
     const details = await response.text().catch(() => '')
     throw new Error(`Telegram message failed with ${response.status}${details ? `: ${details}` : ''}`)
+  }
+
+  return response.json().catch(() => ({ ok: true }))
+}
+
+async function sendDiscordMessage(text, options = {}) {
+  const env = options.env || config
+  const webhookUrl = getEnv(env, 'discordWebhookUrl', 'DISCORD_WEBHOOK_URL')
+  if (!webhookUrl) return { skipped: true, reason: 'Discord webhook URL missing' }
+
+  const fetchImpl = options.fetch || fetch
+  const response = await fetchImpl(webhookUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      allowed_mentions: { parse: [] },
+      content: text,
+    }),
+  })
+
+  if (!response.ok) {
+    const details = await response.text().catch(() => '')
+    throw new Error(`Discord message failed with ${response.status}${details ? `: ${details}` : ''}`)
   }
 
   return response.json().catch(() => ({ ok: true }))
@@ -170,5 +190,7 @@ module.exports = {
   notifyBookingPaymentPending,
   notifyBookingsPaymentPending,
   notifyInquiryReceived,
+  sendDiscordMessage,
+  sendNotificationMessage,
   sendTelegramMessage,
 }

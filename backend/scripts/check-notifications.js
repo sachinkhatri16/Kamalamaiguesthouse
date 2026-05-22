@@ -4,12 +4,32 @@ const logger = require('../src/utils/logger')
 async function main() {
   const telegramToken = process.env.TELEGRAM_BOT_TOKEN || ''
   const telegramChatId = process.env.TELEGRAM_CHAT_ID || ''
+  const discordWebhookUrl = process.env.DISCORD_WEBHOOK_URL || ''
+  const testText = 'Kamalamai notification test'
 
   if (!telegramToken) {
     logger.warn('TELEGRAM: missing TELEGRAM_BOT_TOKEN')
-    return
+  } else {
+    await runCheck('TELEGRAM', () => checkTelegram(telegramToken, telegramChatId, testText))
   }
 
+  if (!discordWebhookUrl) {
+    logger.warn('DISCORD: missing DISCORD_WEBHOOK_URL')
+  } else {
+    await runCheck('DISCORD', () => checkDiscord(discordWebhookUrl, testText))
+  }
+}
+
+async function runCheck(channel, action) {
+  try {
+    await action()
+  } catch (error) {
+    process.exitCode = 1
+    logger.error({ error }, `${channel}: check failed`)
+  }
+}
+
+async function checkTelegram(telegramToken, telegramChatId, testText) {
   const me = await fetch(`https://api.telegram.org/bot${telegramToken}/getMe`)
   logger.info(`TELEGRAM TOKEN: ${me.ok ? 'ok' : `failed ${me.status}`}`)
   if (!me.ok) {
@@ -24,7 +44,7 @@ async function main() {
       body: JSON.stringify({
         chat_id: telegramChatId,
         disable_web_page_preview: true,
-        text: 'Kamalamai notification test',
+        text: testText,
       }),
     })
     logger.info(`TELEGRAM CHAT ID: configured`)
@@ -57,6 +77,20 @@ async function main() {
   }
 }
 
+async function checkDiscord(discordWebhookUrl, testText) {
+  const response = await fetch(discordWebhookUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      allowed_mentions: { parse: [] },
+      content: testText,
+    }),
+  })
+
+  logger.info(`DISCORD WEBHOOK: ${response.ok ? 'ok' : `failed ${response.status}`}`)
+  if (!response.ok) logger.error(await safeResponseText(response))
+}
+
 async function safeResponseText(response) {
   const text = await response.text().catch(() => '')
   return text.replace(/\d{8,}:[A-Za-z0-9_-]+/g, '***').slice(0, 500)
@@ -66,4 +100,3 @@ main().catch((error) => {
   logger.error(error)
   process.exit(1)
 })
-
