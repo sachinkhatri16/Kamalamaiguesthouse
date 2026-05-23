@@ -623,11 +623,11 @@ function HomeLanding({ onNavigate }) {
             className="max-w-[52rem]"
           >
             <p className="inline-flex rounded bg-[#405f46] px-3 py-2 text-sm font-black leading-none text-white">
-              {siteInfo.location}
+              {siteInfo.shortName} - {siteInfo.location}
             </p>
-            <h1 className="mt-4 break-words font-serif text-[2.45rem] leading-[1.04] sm:text-5xl lg:text-6xl">{siteInfo.name}</h1>
+            <h1 className="mt-4 break-words font-serif text-[2.45rem] leading-[1.04] sm:text-5xl lg:text-6xl">Budget Hotel Near New Bus Park Kathmandu</h1>
             <p className="mt-4 max-w-3xl text-base leading-7 text-white/88 sm:text-lg sm:leading-8">
-              Clean rooms near New Bus Park with simple booking, easy cancellation support, meals, drinks and a map-ready location for every guest.
+              Kamalamai Guest House is a budget hotel and guest house in Kathmandu, located near New Bus Park. We provide comfortable rooms, easy booking, and affordable stays for travelers visiting Kathmandu.
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <button className="light-action" type="button" onClick={() => onNavigate('booking')}>
@@ -675,10 +675,10 @@ function HomeLanding({ onNavigate }) {
           >
             <HomeKicker>About us</HomeKicker>
             <h2 className="mt-4 max-w-2xl font-serif text-4xl leading-tight text-[#1f1710] sm:text-5xl">
-              Cozy accommodations with practical Kathmandu access
+              A budget hotel in Kathmandu for clean, practical stays
             </h2>
             <p className="mt-4 max-w-2xl leading-7 text-[#63564b]">
-              Kamalamai Guest House keeps your stay straightforward: clean private rooms, food and drinks on request, and quick routes to the bus park, Thamel, temples and airport connections.
+              Kamalamai Guest House keeps your stay straightforward: clean private rooms, food and drinks on request, and quick routes to New Bus Park, Thamel, temples and airport connections.
             </p>
             <div className="mt-5 grid gap-4 sm:grid-cols-3">
               <HomeMiniStat value={`NPR ${roomTypes[0]?.price ?? 799}`} label="Starting price" />
@@ -709,7 +709,7 @@ function HomeLanding({ onNavigate }) {
           >
             <HomeKicker>Our philosophy</HomeKicker>
             <h2 className="mt-4 max-w-xl font-serif text-4xl leading-tight text-[#1f1710] sm:text-5xl">
-              Simple stays, responsive service and fair pricing
+              Comfortable rooms, easy booking and fair pricing
             </h2>
             <p className="mt-4 max-w-2xl leading-7 text-[#63564b]">
               Rooms are arranged for transit guests, families and groups who need comfort without complication. Select your dates, add rooms, and send your request directly from the site.
@@ -753,9 +753,9 @@ function HomeLanding({ onNavigate }) {
         <div className="mx-auto grid max-w-7xl gap-10 border-t border-[#e2d8ca] pt-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <div>
             <HomeKicker>Location</HomeKicker>
-            <h2 className="mt-4 font-serif text-4xl leading-tight text-[#1f1710] sm:text-5xl lg:text-6xl">Near New Bus Park</h2>
+            <h2 className="mt-4 font-serif text-4xl leading-tight text-[#1f1710] sm:text-5xl lg:text-6xl">Hotel Near New Bus Park Kathmandu</h2>
             <p className="mt-5 max-w-3xl text-lg leading-8 text-[#5f675d]">
-              Convenient for transit guests, city visitors and travelers who need easy movement around Kathmandu.
+              Our guest house is located near New Bus Park Kathmandu, making it easy for travelers arriving by bus to find affordable rooms nearby.
             </p>
             <div className="mt-8 grid gap-4 text-[#20251f]">
               {nearbyPlaces.map((place, index) => (
@@ -798,7 +798,7 @@ const homeValues = [
   {
     icon: Bus,
     title: 'Convenience',
-    text: 'Close to New Bus Park with easy movement around Kathmandu.',
+    text: 'A guest house near New Bus Park Kathmandu with easy movement around the city.',
   },
   {
     icon: BedDouble,
@@ -1076,8 +1076,8 @@ function BookingPropertyDetails({ onNavigate }) {
         <p className="hotel-section-kicker">Property details</p>
         <h2>{siteInfo.shortName}</h2>
         <p>
-          {siteInfo.shortName} is a budget-friendly guest house near New Bus Park with clean private rooms,
-          room service, daily cleaning and easy access to transport around Kathmandu.
+          {siteInfo.shortName} is a budget hotel and guest house near New Bus Park Kathmandu with clean private rooms,
+          room service, daily cleaning and easy access to transport around the city.
         </p>
         <div className="booking-property-links">
           <button type="button" onClick={() => onNavigate('home')}>Home</button>
