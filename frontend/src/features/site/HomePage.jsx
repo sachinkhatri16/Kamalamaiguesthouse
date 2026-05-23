@@ -27,7 +27,7 @@ import {
 } from 'lucide-react'
 import logo from '../../assets/kamalamai-logo.png'
 import buildingFrontImage from '../../assets/WhatsApp Image 2026-05-21 at 5.20.13 PM.jpeg'
-import homeAboutImage from '../../assets/optimized/20260510_191137-web.jpg'
+import homeAboutImage from '../../assets/optimized/20260510_191136-web.jpg'
 import inquiryImage from '../../assets/optimized/20260510_191136-web.jpg'
 import siddharthaBankQr from '../../assets/qr_busines/WhatsApp Image 2026-05-19 at 5.53.28 PM.jpeg'
 import businessQr from '../../assets/qr_busines/WhatsApp Image 2026-05-19 at 5.53.29 PM.jpeg'
@@ -665,7 +665,7 @@ function HomeLanding({ onNavigate }) {
             transition={{ duration: 0.45 }}
             className="overflow-hidden rounded-md"
           >
-            <img className="aspect-[4/3] w-full object-cover" src={homeAboutImage} alt="Reception desk at Kamalamai Guest House" loading="lazy" decoding="async" />
+            <img className="aspect-[3/4] w-full object-cover object-center" src={homeAboutImage} alt="Drinks and guest service display at Kamalamai Guest House" loading="lazy" decoding="async" />
           </motion.div>
           <motion.div
             initial="hidden"
@@ -1502,7 +1502,7 @@ function ServicesPage({ onNavigate }) {
           </div>
         </div>
 
-        <img className="aspect-[4/3] w-full rounded-md object-cover" src={homeAboutImage} alt="Reception desk at Kamalamai Guest House" loading="lazy" decoding="async" />
+        <img className="aspect-[3/4] w-full rounded-md object-cover object-center" src={homeAboutImage} alt="Drinks and guest service display at Kamalamai Guest House" loading="lazy" decoding="async" />
       </div>
     </section>
   )
