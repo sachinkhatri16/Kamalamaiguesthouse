@@ -27,8 +27,8 @@ import {
 } from 'lucide-react'
 import logo from '../../assets/kamalamai-logo.png'
 import buildingFrontImage from '../../assets/WhatsApp Image 2026-05-21 at 5.20.13 PM.jpeg'
-import homeAboutImage from '../../assets/20260510_191137.jpg'
-import inquiryImage from '../../assets/20260510_191136.jpg'
+import homeAboutImage from '../../assets/optimized/20260510_191137-web.jpg'
+import inquiryImage from '../../assets/optimized/20260510_191136-web.jpg'
 import siddharthaBankQr from '../../assets/qr_busines/WhatsApp Image 2026-05-19 at 5.53.28 PM.jpeg'
 import businessQr from '../../assets/qr_busines/WhatsApp Image 2026-05-19 at 5.53.29 PM.jpeg'
 import Footer from '../../shared/components/Footer'
@@ -612,7 +612,7 @@ function HomeLanding({ onNavigate }) {
   return (
     <>
       <section className="relative min-h-[500px] overflow-hidden bg-[#211812] text-white sm:min-h-[540px]">
-        <img className="absolute inset-0 h-full w-full object-cover object-[58%_center]" src={buildingFrontImage} alt="Kamalamai Guest House building front" />
+        <img className="absolute inset-0 h-full w-full object-cover object-[58%_center]" src={buildingFrontImage} alt="Kamalamai Guest House building front" decoding="async" fetchPriority="high" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#211812]/88 via-[#211812]/68 to-[#211812]/24" />
         <div className="relative mx-auto grid min-h-[500px] max-w-7xl items-center px-4 py-10 sm:min-h-[540px] sm:px-6 sm:py-12 lg:px-8">
           <motion.div
@@ -665,7 +665,7 @@ function HomeLanding({ onNavigate }) {
             transition={{ duration: 0.45 }}
             className="overflow-hidden rounded-md"
           >
-            <img className="aspect-[4/3] w-full object-cover" src={homeAboutImage} alt="Reception desk at Kamalamai Guest House" />
+            <img className="aspect-[4/3] w-full object-cover" src={homeAboutImage} alt="Reception desk at Kamalamai Guest House" loading="lazy" decoding="async" />
           </motion.div>
           <motion.div
             initial="hidden"
@@ -698,7 +698,7 @@ function HomeLanding({ onNavigate }) {
             transition={{ duration: 0.45 }}
             className="lg:order-2"
           >
-            <img className="aspect-[16/9] w-full rounded-md object-cover lg:max-h-[360px]" src={featureRoom.image} alt={`${featureRoom.name} at Kamalamai Guest House`} />
+            <img className="aspect-[16/9] w-full rounded-md object-cover lg:max-h-[360px]" src={featureRoom.image} alt={`${featureRoom.name} at Kamalamai Guest House`} loading="lazy" decoding="async" />
           </motion.div>
           <motion.div
             initial="hidden"
@@ -1030,7 +1030,7 @@ function BookingRoomCartCard({
       tabIndex={isFullyBooked ? -1 : 0}
     >
       <div className="room-cart-image">
-        <img src={room.image} alt={`${room.name} room`} />
+        <img src={room.image} alt={`${room.name} room`} loading="lazy" decoding="async" />
         {availableRooms <= 2 && availableRooms > 0 && <span>Last {availableRooms} rooms</span>}
       </div>
       <div className="mt-4 flex items-start justify-between gap-3">
@@ -1502,7 +1502,7 @@ function ServicesPage({ onNavigate }) {
           </div>
         </div>
 
-        <img className="aspect-[4/3] w-full rounded-md object-cover" src={homeAboutImage} alt="Reception desk at Kamalamai Guest House" />
+        <img className="aspect-[4/3] w-full rounded-md object-cover" src={homeAboutImage} alt="Reception desk at Kamalamai Guest House" loading="lazy" decoding="async" />
       </div>
     </section>
   )
@@ -1611,7 +1611,7 @@ function InquiryPage({ errors, form, onCancel, onChange, onSubmit, preparedInqui
               We will respond by WhatsApp, email or SMS.
             </p>
           </div>
-          <img className="mt-8 aspect-[4/3] w-full rounded-md object-cover" src={inquiryImage} alt="Hotel counter and inquiry support" />
+          <img className="mt-8 aspect-[4/3] w-full rounded-md object-cover" src={inquiryImage} alt="Hotel counter and inquiry support" loading="lazy" decoding="async" />
         </div>
 
         <form className="content-panel" onSubmit={onSubmit} noValidate>

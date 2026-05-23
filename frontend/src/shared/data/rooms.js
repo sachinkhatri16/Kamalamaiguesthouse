@@ -1,13 +1,13 @@
-import budgetRoom from '../../assets/20260510_175554.jpg'
-import budgetRoomAlt from '../../assets/20260510_175544.jpg'
-import standardRoom from '../../assets/20260510_180143.jpg'
-import standardRoomAlt from '../../assets/20260510_182730.jpg'
-import doubleRoom from '../../assets/20260510_175839.jpg'
-import doubleRoomAlt from '../../assets/20260510_175932.jpg'
-import tripleRoom from '../../assets/20260510_182945.jpg'
-import tripleRoomAlt from '../../assets/20260510_183044.jpg'
-import groupRoom from '../../assets/20260510_175937.jpg'
-import groupRoomAlt from '../../assets/20260510_175929.jpg'
+import budgetRoom from '../../assets/optimized/20260510_175554-web.jpg'
+import budgetRoomAlt from '../../assets/optimized/20260510_175544-web.jpg'
+import standardRoom from '../../assets/optimized/20260510_180143-web.jpg'
+import standardRoomAlt from '../../assets/optimized/20260510_182730-web.jpg'
+import doubleRoom from '../../assets/optimized/20260510_175839-web.jpg'
+import doubleRoomAlt from '../../assets/optimized/20260510_175932-web.jpg'
+import tripleRoom from '../../assets/optimized/20260510_182945-web.jpg'
+import tripleRoomAlt from '../../assets/optimized/20260510_183044-web.jpg'
+import groupRoom from '../../assets/optimized/20260510_175937-web.jpg'
+import groupRoomAlt from '../../assets/optimized/20260510_175929-web.jpg'
 
 export const roomTypes = [
   {
