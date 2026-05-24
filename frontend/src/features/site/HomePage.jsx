@@ -623,9 +623,9 @@ function HomeLanding({ onNavigate }) {
             className="max-w-[52rem]"
           >
             <p className="inline-flex rounded bg-[#405f46] px-3 py-2 text-sm font-black leading-none text-white">
-              {siteInfo.shortName} - {siteInfo.location}
+              {siteInfo.location}
             </p>
-            <h1 className="mt-4 break-words font-serif text-[2.45rem] leading-[1.04] sm:text-5xl lg:text-6xl">Budget Hotel Near New Bus Park Kathmandu</h1>
+            <h1 className="mt-4 break-words font-serif text-[2.45rem] leading-[1.04] sm:text-5xl lg:text-6xl">{siteInfo.shortName}</h1>
             <p className="mt-4 max-w-3xl text-base leading-7 text-white/88 sm:text-lg sm:leading-8">
               Kamalamai Guest House is a budget hotel and guest house in Kathmandu, located near New Bus Park. We provide comfortable rooms, easy booking, and affordable stays for travelers visiting Kathmandu.
             </p>
@@ -753,7 +753,7 @@ function HomeLanding({ onNavigate }) {
         <div className="mx-auto grid max-w-7xl gap-10 border-t border-[#e2d8ca] pt-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <div>
             <HomeKicker>Location</HomeKicker>
-            <h2 className="mt-4 font-serif text-4xl leading-tight text-[#1f1710] sm:text-5xl lg:text-6xl">Hotel Near New Bus Park Kathmandu</h2>
+            <h2 className="mt-4 font-serif text-4xl leading-tight text-[#1f1710] sm:text-5xl lg:text-6xl">{siteInfo.shortName}</h2>
             <p className="mt-5 max-w-3xl text-lg leading-8 text-[#5f675d]">
               Our guest house is located near New Bus Park Kathmandu, making it easy for travelers arriving by bus to find affordable rooms nearby.
             </p>
