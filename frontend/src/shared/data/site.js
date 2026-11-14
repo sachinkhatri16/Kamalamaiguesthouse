@@ -13,7 +13,7 @@ export const siteInfo = {
 }
 
 export const nearbyPlaces = [
-  'New Bus Park, about 300m away',
+  'New Bus Park, about 200m away',
   'Thamel area',
   'Swayambhunath',
   'Pashupatinath',
