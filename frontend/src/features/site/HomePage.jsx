@@ -649,7 +649,7 @@ function HomeLanding({ onNavigate }) {
             </div>
             <div className="mt-7 grid max-w-2xl grid-cols-3 border-y border-white/25 py-3">
               <HeroFact value={String(totalRoomCount)} label="Rooms" />
-              <HeroFact value="200m" label="Bus Park" />
+              <HeroFact value="100m" label="Bus Park" />
               <HeroFact value="24 hr" label="Guest help" />
             </div>
           </motion.div>
